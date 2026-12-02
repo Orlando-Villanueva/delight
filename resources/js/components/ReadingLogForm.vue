@@ -329,8 +329,36 @@ function allowRetry() {
     notice.value = '';
 }
 
+let lastViewportHeight = 0;
+
+function keepFocusedFieldVisible() {
+    const viewport = window.visualViewport;
+    const height = viewport?.height ?? window.innerHeight;
+    const shrinking = height < lastViewportHeight;
+    lastViewportHeight = height;
+    if (!shrinking || (viewport && viewport.scale !== 1)) return;
+
+    const field = document.activeElement;
+    if (!(field instanceof HTMLElement) || !form.value?.contains(field) || !field.matches('#start_chapter, #end_chapter, #notes_text')) return;
+
+    const scrollRegion = field.closest<HTMLElement>('main[scroll-region]');
+    if (!scrollRegion) return;
+
+    const region = scrollRegion.getBoundingClientRect();
+    const bounds = field.getBoundingClientRect();
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const visibleTop = Math.max(region.top, viewportTop);
+    const visibleBottom = Math.min(region.bottom - parseFloat(getComputedStyle(scrollRegion).paddingBottom), viewportTop + height);
+    if (visibleBottom <= visibleTop || (bounds.top >= visibleTop && bounds.bottom <= visibleBottom)) return;
+
+    // Brave can shrink the reader after it has already scrolled to the focused field.
+    scrollRegion.scrollBy({ top: (bounds.top + bounds.bottom - visibleTop - visibleBottom) / 2, behavior: 'instant' });
+}
+
 onMounted(() => {
     document.addEventListener('click', outsideClick);
+    lastViewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    (window.visualViewport ?? window).addEventListener('resize', keepFocusedFieldVisible);
     if (session.pending) void handleOutcome(session.pending);
     else if (session.outcome) void handleOutcome(Promise.resolve(session.outcome));
 });
@@ -340,5 +368,6 @@ onBeforeUnmount(() => {
     snapshot();
     clearTimeout(scrollTimer);
     document.removeEventListener('click', outsideClick);
+    (window.visualViewport ?? window).removeEventListener('resize', keepFocusedFieldVisible);
 });
 </script>
