@@ -1,5 +1,5 @@
 <template>
-    <form ref="form" class="space-y-6" :aria-busy="saving" @submit.prevent="submit">
+    <form ref="form" class="space-y-6" :aria-busy="saving" @focusin="scheduleFieldVisibilityCheck" @submit.prevent="submit">
         <fieldset class="m-0 min-w-0 space-y-6 border-0 p-0" :disabled="saving">
             <fieldset class="space-y-2">
                 <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ messages.when }}</legend>
@@ -329,26 +329,43 @@ function allowRetry() {
     notice.value = '';
 }
 
-let lastViewportHeight = 0;
+let scrollRegionObserver: ResizeObserver | undefined;
+let fieldVisibilityTimer: ReturnType<typeof setTimeout> | undefined;
+
+function focusedReadingField() {
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && form.value?.contains(field) && field.matches('#start_chapter, #end_chapter, #notes_text')) return field;
+}
+
+function scheduleFieldVisibilityCheck() {
+    if (!focusedReadingField()) return;
+
+    // Recheck after the keyboard animation in case the browser pans late.
+    clearTimeout(fieldVisibilityTimer);
+    fieldVisibilityTimer = setTimeout(() => {
+        fieldVisibilityTimer = undefined;
+        keepFocusedFieldVisible();
+    }, 450);
+}
+
+function checkFieldDuringViewportPan() {
+    if (fieldVisibilityTimer !== undefined) keepFocusedFieldVisible();
+}
 
 function keepFocusedFieldVisible() {
     const viewport = window.visualViewport;
-    const height = viewport?.height ?? window.innerHeight;
-    const shrinking = height < lastViewportHeight;
-    lastViewportHeight = height;
-    if (!shrinking || (viewport && viewport.scale !== 1)) return;
+    if (viewport && viewport.scale !== 1) return;
 
-    const field = document.activeElement;
-    if (!(field instanceof HTMLElement) || !form.value?.contains(field) || !field.matches('#start_chapter, #end_chapter, #notes_text')) return;
-
-    const scrollRegion = field.closest<HTMLElement>('main[scroll-region]');
-    if (!scrollRegion) return;
+    const field = focusedReadingField();
+    const scrollRegion = field?.closest<HTMLElement>('main[scroll-region]');
+    if (!field || !scrollRegion) return;
 
     const region = scrollRegion.getBoundingClientRect();
     const bounds = field.getBoundingClientRect();
     const viewportTop = viewport?.offsetTop ?? 0;
+    const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
     const visibleTop = Math.max(region.top, viewportTop);
-    const visibleBottom = Math.min(region.bottom - parseFloat(getComputedStyle(scrollRegion).paddingBottom), viewportTop + height);
+    const visibleBottom = Math.min(region.bottom - parseFloat(getComputedStyle(scrollRegion).paddingBottom), viewportBottom);
     if (visibleBottom <= visibleTop || (bounds.top >= visibleTop && bounds.bottom <= visibleBottom)) return;
 
     // Brave can shrink the reader after it has already scrolled to the focused field.
@@ -357,8 +374,14 @@ function keepFocusedFieldVisible() {
 
 onMounted(() => {
     document.addEventListener('click', outsideClick);
-    lastViewportHeight = window.visualViewport?.height ?? window.innerHeight;
-    (window.visualViewport ?? window).addEventListener('resize', keepFocusedFieldVisible);
+    window.addEventListener('resize', keepFocusedFieldVisible);
+    window.visualViewport?.addEventListener('resize', keepFocusedFieldVisible);
+    window.visualViewport?.addEventListener('scroll', checkFieldDuringViewportPan);
+    const scrollRegion = form.value?.closest('main[scroll-region]');
+    if (scrollRegion) {
+        scrollRegionObserver = new ResizeObserver(keepFocusedFieldVisible);
+        scrollRegionObserver.observe(scrollRegion);
+    }
     if (session.pending) void handleOutcome(session.pending);
     else if (session.outcome) void handleOutcome(Promise.resolve(session.outcome));
 });
@@ -367,7 +390,11 @@ onBeforeUnmount(() => {
     active = false;
     snapshot();
     clearTimeout(scrollTimer);
+    clearTimeout(fieldVisibilityTimer);
+    scrollRegionObserver?.disconnect();
     document.removeEventListener('click', outsideClick);
-    (window.visualViewport ?? window).removeEventListener('resize', keepFocusedFieldVisible);
+    window.removeEventListener('resize', keepFocusedFieldVisible);
+    window.visualViewport?.removeEventListener('resize', keepFocusedFieldVisible);
+    window.visualViewport?.removeEventListener('scroll', checkFieldDuringViewportPan);
 });
 </script>
