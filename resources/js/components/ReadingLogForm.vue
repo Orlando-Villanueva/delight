@@ -1,5 +1,5 @@
 <template>
-    <form ref="form" class="space-y-6" :aria-busy="saving" @submit.prevent="submit">
+    <form ref="form" class="space-y-6" :aria-busy="saving" @focusin="scheduleFieldVisibilityCheck" @submit.prevent="submit">
         <fieldset class="m-0 min-w-0 space-y-6 border-0 p-0" :disabled="saving">
             <fieldset class="space-y-2">
                 <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ messages.when }}</legend>
@@ -15,13 +15,14 @@
 
             <div class="space-y-3">
                 <label for="book_id" class="form-label">{{ messages.book }}</label>
-                <div class="relative flex" @keydown.esc.prevent="closeMenu(true)" @focusout="collectionFocusOut">
-                    <button id="testament-button" ref="collectionButton" type="button" aria-controls="testament-dropdown" :aria-expanded="menuOpen" class="z-10 inline-flex shrink-0 items-center rounded-s-lg border border-gray-300 bg-white px-4 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:z-10 focus-visible:border-primary-500 focus:outline-none focus-visible:outline-1 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 dark:focus-visible:border-primary-400 dark:focus-visible:outline-primary-400" @click="menuOpen ? closeMenu() : openMenu()" @keydown.down.prevent="openMenu">
+                <div class="relative flex" @click.capture="pointerFocus = $event.detail > 0" @keydown.capture="pointerFocus = false" @keydown.esc.prevent="closeMenu(true)" @focusout="collectionFocusOut">
+                    <!-- WebKit can blur the focused option on mouse down, closing the menu before click. -->
+                    <button id="testament-button" ref="collectionButton" type="button" aria-controls="testament-dropdown" :aria-expanded="menuOpen" class="z-10 inline-flex shrink-0 items-center rounded-s-lg border border-gray-300 bg-white px-4 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-50 outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600" :class="{ 'focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400': !pointerFocus }" @mousedown.left.prevent @click="menuOpen ? closeMenu(true) : openMenu()" @keydown.down.prevent="openMenu">
                         <span>{{ messages.collections[collection] }}</span>
                         <svg class="ms-2.5 h-2.5 w-2.5" aria-hidden="true" fill="none" viewBox="0 0 10 6"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4" /></svg>
                     </button>
-                    <div v-if="menuOpen" id="testament-dropdown" ref="collectionMenu" class="absolute start-0 top-full z-30 mt-1 w-52 divide-y divide-gray-100 rounded-lg bg-white py-2 shadow dark:divide-gray-600 dark:bg-gray-700" @keydown="menuKeys">
-                        <button v-for="[key, label] in collections" :key="key" type="button" class="inline-flex w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-200 dark:hover:bg-gray-600" @click="chooseCollection(key)">{{ label }}</button>
+                    <div v-if="menuOpen" id="testament-dropdown" ref="collectionMenu" class="absolute start-0 top-full z-30 mt-1 w-52 divide-y divide-gray-100 rounded-lg bg-white py-2 shadow dark:divide-gray-600 dark:bg-gray-700" @mousedown.left.prevent @keydown="menuKeys">
+                        <button v-for="[key, label] in collections" :key="key" type="button" class="inline-flex w-full px-4 py-2 text-sm text-gray-700 outline-none hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-600" :class="{ 'focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400': !pointerFocus }" @click="chooseCollection(key)">{{ label }}</button>
                     </div>
                     <div class="relative min-w-0 flex-1 focus-within:z-20">
                         <select id="book_id" v-model="values.book_id" name="book_id" required class="form-input -ml-px w-full rounded-s-none shadow-none" :aria-label="messages.book_label" :aria-invalid="Boolean(errors.book_id)" :aria-describedby="errors.book_id ? 'book_id-error' : undefined">
@@ -110,6 +111,7 @@ const form = ref<HTMLFormElement | null>(null);
 const collectionButton = ref<HTMLButtonElement | null>(null);
 const collectionMenu = ref<HTMLDivElement | null>(null);
 const menuOpen = ref(false);
+const pointerFocus = ref(false);
 const books = ref(config.books);
 const recentBooks = ref(config.recentBooks);
 const dates = ref(initialForm.dates);
@@ -207,7 +209,10 @@ function menuKeys(event: KeyboardEvent) {
 }
 
 function collectionFocusOut(event: FocusEvent) {
-    if (!(event.currentTarget instanceof HTMLElement) || !(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) closeMenu();
+    if (!(event.currentTarget instanceof HTMLElement) || !(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+        pointerFocus.value = false;
+        closeMenu();
+    }
 }
 
 function outsideClick(event: MouseEvent) {
@@ -324,8 +329,60 @@ function allowRetry() {
     notice.value = '';
 }
 
+let fieldVisibilityTimer: ReturnType<typeof setTimeout> | undefined;
+
+function focusedReadingField() {
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && form.value?.contains(field) && field.matches('#start_chapter, #end_chapter, #notes_text')) return field;
+}
+
+function scheduleFieldVisibilityCheck() {
+    cancelFieldVisibilityCheck();
+    if (!focusedReadingField() || !mobileNavigationBounds()?.height) return;
+
+    // Recheck after the keyboard animation in case the browser pans late.
+    fieldVisibilityTimer = setTimeout(() => {
+        fieldVisibilityTimer = undefined;
+        keepFocusedFieldVisible();
+    }, 450);
+}
+
+function cancelFieldVisibilityCheck() {
+    clearTimeout(fieldVisibilityTimer);
+    fieldVisibilityTimer = undefined;
+}
+
+function checkFieldWhileKeyboardOpens() {
+    if (fieldVisibilityTimer !== undefined) keepFocusedFieldVisible();
+}
+
+function mobileNavigationBounds() {
+    return document.getElementById('reader-mobile-navigation')?.getBoundingClientRect();
+}
+
+function keepFocusedFieldVisible() {
+    const viewport = window.visualViewport;
+    if (viewport && viewport.scale !== 1) return;
+
+    const field = focusedReadingField();
+    const navigation = mobileNavigationBounds();
+    if (!field || !navigation?.height) return;
+
+    const bounds = field.getBoundingClientRect();
+    const visibleTop = viewport?.offsetTop ?? 0;
+    const viewportBottom = visibleTop + (viewport?.height ?? window.innerHeight);
+    const visibleBottom = navigation.bottom > visibleTop ? Math.min(navigation.top, viewportBottom) : viewportBottom;
+    if (visibleBottom <= visibleTop || (bounds.top >= visibleTop && bounds.bottom <= visibleBottom)) return;
+
+    window.scrollBy({ top: (bounds.top + bounds.bottom - visibleTop - visibleBottom) / 2, behavior: 'instant' });
+}
+
 onMounted(() => {
     document.addEventListener('click', outsideClick);
+    window.addEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.addEventListener('touchmove', cancelFieldVisibilityCheck, { passive: true });
+    window.visualViewport?.addEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.visualViewport?.addEventListener('scroll', checkFieldWhileKeyboardOpens);
     if (session.pending) void handleOutcome(session.pending);
     else if (session.outcome) void handleOutcome(Promise.resolve(session.outcome));
 });
@@ -334,6 +391,11 @@ onBeforeUnmount(() => {
     active = false;
     snapshot();
     clearTimeout(scrollTimer);
+    cancelFieldVisibilityCheck();
     document.removeEventListener('click', outsideClick);
+    window.removeEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.removeEventListener('touchmove', cancelFieldVisibilityCheck);
+    window.visualViewport?.removeEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.visualViewport?.removeEventListener('scroll', checkFieldWhileKeyboardOpens);
 });
 </script>

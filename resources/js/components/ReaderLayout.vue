@@ -1,5 +1,5 @@
 <template>
-    <div class="flex h-dvh [--reader-header-height:4rem]">
+    <div class="flex [--reader-header-height:4rem]" :class="isLogReading ? 'min-h-dvh lg:h-dvh' : 'h-dvh'">
         <aside
             class="hidden shrink-0 flex-col border-r border-gray-200/70 overflow-hidden bg-white pt-[calc(var(--reader-header-height)+0.75rem)] transition-[width] motion-reduce:transition-none dark:border-gray-700/70 dark:bg-gray-800 lg:flex"
             :class="collapsed ? 'w-16' : 'w-64'"
@@ -150,11 +150,12 @@
                     </div>
                 </div>
             </header>
-            <main scroll-region class="min-h-0 flex-1 overflow-y-auto px-mobile-safe pt-4 pb-mobile-nav-safe lg:pb-6">
+            <main scroll-region class="min-h-0 flex-1 px-mobile-safe pt-4 pb-mobile-nav-safe lg:pb-6" :class="isLogReading ? 'lg:overflow-y-auto' : 'overflow-y-auto'">
                 <slot />
             </main>
         </div>
         <nav
+            id="reader-mobile-navigation"
             :aria-label="m.navigation"
             class="fixed bottom-mobile-nav-safe left-1/2 z-stack-nav grid h-16 w-full max-w-lg -translate-x-1/2 grid-cols-5 rounded-full border border-gray-200 bg-white/80 shadow-xl backdrop-blur-md dark:border-gray-700 dark:bg-gray-800/80 lg:hidden"
         >
@@ -201,6 +202,7 @@ import { useReaderCopy } from '@/reader-copy';
 
 const page = usePage<ReaderPageProps>();
 const reader = computed(() => page.props.reader);
+const isLogReading = computed(() => page.component === 'LogReading');
 const copy = useReaderCopy();
 
 const stopPlanHistoryRefresh = router.on('navigate', event => {
