@@ -1,5 +1,5 @@
 <template>
-    <form ref="form" class="space-y-6" :aria-busy="saving" @focusin="scheduleFieldVisibilityCheck" @touchmove.passive="cancelFieldVisibilityCheck" @submit.prevent="submit">
+    <form ref="form" class="space-y-6" :aria-busy="saving" @focusin="scheduleFieldVisibilityCheck" @submit.prevent="submit">
         <fieldset class="m-0 min-w-0 space-y-6 border-0 p-0" :disabled="saving">
             <fieldset class="space-y-2">
                 <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ messages.when }}</legend>
@@ -380,6 +380,7 @@ function keepFocusedFieldVisible() {
 onMounted(() => {
     document.addEventListener('click', outsideClick);
     window.addEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.addEventListener('touchmove', cancelFieldVisibilityCheck, { passive: true });
     window.visualViewport?.addEventListener('resize', checkFieldWhileKeyboardOpens);
     window.visualViewport?.addEventListener('scroll', checkFieldWhileKeyboardOpens);
     if (session.pending) void handleOutcome(session.pending);
@@ -393,6 +394,7 @@ onBeforeUnmount(() => {
     cancelFieldVisibilityCheck();
     document.removeEventListener('click', outsideClick);
     window.removeEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.removeEventListener('touchmove', cancelFieldVisibilityCheck);
     window.visualViewport?.removeEventListener('resize', checkFieldWhileKeyboardOpens);
     window.visualViewport?.removeEventListener('scroll', checkFieldWhileKeyboardOpens);
 });
