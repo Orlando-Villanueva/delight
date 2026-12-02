@@ -1,5 +1,5 @@
 <template>
-    <form ref="form" class="space-y-6" :aria-busy="saving" @focusin="scheduleFieldVisibilityCheck" @submit.prevent="submit">
+    <form ref="form" class="space-y-6" :aria-busy="saving" @focusin="scheduleFieldVisibilityCheck" @touchmove.passive="cancelFieldVisibilityCheck" @submit.prevent="submit">
         <fieldset class="m-0 min-w-0 space-y-6 border-0 p-0" :disabled="saving">
             <fieldset class="space-y-2">
                 <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ messages.when }}</legend>
@@ -329,7 +329,6 @@ function allowRetry() {
     notice.value = '';
 }
 
-let scrollRegionObserver: ResizeObserver | undefined;
 let fieldVisibilityTimer: ReturnType<typeof setTimeout> | undefined;
 
 function focusedReadingField() {
@@ -338,18 +337,27 @@ function focusedReadingField() {
 }
 
 function scheduleFieldVisibilityCheck() {
-    if (!focusedReadingField()) return;
+    cancelFieldVisibilityCheck();
+    if (!focusedReadingField() || !mobileNavigationBounds()?.height) return;
 
     // Recheck after the keyboard animation in case the browser pans late.
-    clearTimeout(fieldVisibilityTimer);
     fieldVisibilityTimer = setTimeout(() => {
         fieldVisibilityTimer = undefined;
         keepFocusedFieldVisible();
     }, 450);
 }
 
-function checkFieldDuringViewportPan() {
+function cancelFieldVisibilityCheck() {
+    clearTimeout(fieldVisibilityTimer);
+    fieldVisibilityTimer = undefined;
+}
+
+function checkFieldWhileKeyboardOpens() {
     if (fieldVisibilityTimer !== undefined) keepFocusedFieldVisible();
+}
+
+function mobileNavigationBounds() {
+    return document.getElementById('reader-mobile-navigation')?.getBoundingClientRect();
 }
 
 function keepFocusedFieldVisible() {
@@ -357,31 +365,23 @@ function keepFocusedFieldVisible() {
     if (viewport && viewport.scale !== 1) return;
 
     const field = focusedReadingField();
-    const scrollRegion = field?.closest<HTMLElement>('main[scroll-region]');
-    if (!field || !scrollRegion) return;
+    const navigation = mobileNavigationBounds();
+    if (!field || !navigation?.height) return;
 
-    const region = scrollRegion.getBoundingClientRect();
     const bounds = field.getBoundingClientRect();
-    const viewportTop = viewport?.offsetTop ?? 0;
-    const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
-    const visibleTop = Math.max(region.top, viewportTop);
-    const visibleBottom = Math.min(region.bottom - parseFloat(getComputedStyle(scrollRegion).paddingBottom), viewportBottom);
+    const visibleTop = viewport?.offsetTop ?? 0;
+    const viewportBottom = visibleTop + (viewport?.height ?? window.innerHeight);
+    const visibleBottom = navigation.bottom > visibleTop ? Math.min(navigation.top, viewportBottom) : viewportBottom;
     if (visibleBottom <= visibleTop || (bounds.top >= visibleTop && bounds.bottom <= visibleBottom)) return;
 
-    // Brave can shrink the reader after it has already scrolled to the focused field.
-    scrollRegion.scrollBy({ top: (bounds.top + bounds.bottom - visibleTop - visibleBottom) / 2, behavior: 'instant' });
+    window.scrollBy({ top: (bounds.top + bounds.bottom - visibleTop - visibleBottom) / 2, behavior: 'instant' });
 }
 
 onMounted(() => {
     document.addEventListener('click', outsideClick);
-    window.addEventListener('resize', keepFocusedFieldVisible);
-    window.visualViewport?.addEventListener('resize', keepFocusedFieldVisible);
-    window.visualViewport?.addEventListener('scroll', checkFieldDuringViewportPan);
-    const scrollRegion = form.value?.closest('main[scroll-region]');
-    if (scrollRegion) {
-        scrollRegionObserver = new ResizeObserver(keepFocusedFieldVisible);
-        scrollRegionObserver.observe(scrollRegion);
-    }
+    window.addEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.visualViewport?.addEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.visualViewport?.addEventListener('scroll', checkFieldWhileKeyboardOpens);
     if (session.pending) void handleOutcome(session.pending);
     else if (session.outcome) void handleOutcome(Promise.resolve(session.outcome));
 });
@@ -390,11 +390,10 @@ onBeforeUnmount(() => {
     active = false;
     snapshot();
     clearTimeout(scrollTimer);
-    clearTimeout(fieldVisibilityTimer);
-    scrollRegionObserver?.disconnect();
+    cancelFieldVisibilityCheck();
     document.removeEventListener('click', outsideClick);
-    window.removeEventListener('resize', keepFocusedFieldVisible);
-    window.visualViewport?.removeEventListener('resize', keepFocusedFieldVisible);
-    window.visualViewport?.removeEventListener('scroll', checkFieldDuringViewportPan);
+    window.removeEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.visualViewport?.removeEventListener('resize', checkFieldWhileKeyboardOpens);
+    window.visualViewport?.removeEventListener('scroll', checkFieldWhileKeyboardOpens);
 });
 </script>
