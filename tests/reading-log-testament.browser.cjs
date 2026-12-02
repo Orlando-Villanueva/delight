@@ -30,6 +30,7 @@ test('selects either Testament when a pointer press would otherwise blur the men
         const trigger = page.locator('#testament-button');
         const menu = page.locator('#testament-dropdown');
         const books = page.locator('#book_id');
+        const outline = (button) => button.evaluate((element) => getComputedStyle(element).outlineStyle);
         assert.equal(await trigger.innerText(), 'Old Testament');
 
         for (const [testament, available, excluded] of [
@@ -38,6 +39,7 @@ test('selects either Testament when a pointer press would otherwise blur the men
         ]) {
             await trigger.tap();
             const option = menu.getByRole('button', { name: testament, exact: true });
+            assert.equal(await outline(menu.locator(':focus')), 'none');
 
             // The iPhone profile doesn't always reproduce the focus change.
             // Model Safari's default blur between mouse down and click.
@@ -52,9 +54,16 @@ test('selects either Testament when a pointer press would otherwise blur the men
             await option.tap();
             assert.equal(await trigger.innerText(), testament);
             assert.equal(await trigger.evaluate((button) => document.activeElement === button), true);
+            assert.equal(await outline(trigger), 'none');
             assert.equal(await books.getByText(available, { exact: true }).count(), 1);
             assert.equal(await books.getByText(excluded, { exact: true }).count(), 0);
         }
+
+        await trigger.press('ArrowDown');
+        assert.equal(await outline(menu.locator(':focus')), 'solid');
+        await page.keyboard.press('Escape');
+        assert.equal(await trigger.evaluate((button) => document.activeElement === button), true);
+        assert.equal(await outline(trigger), 'solid');
     } finally {
         await browser.close();
     }
