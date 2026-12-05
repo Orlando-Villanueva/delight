@@ -1,17 +1,3 @@
-<script setup lang="ts">
-import { computed } from 'vue';
-import RecapCalendar from '@/components/RecapCalendar.vue';
-import RecapRankedBooks from '@/components/RecapRankedBooks.vue';
-import { recapCopy, recapDate, recapStreakDates, type recapCalendar, type RecapData } from '@/annual-recap';
-
-const props = defineProps<{
-    year: number; through: string; isFinal: boolean; locale: string; logoUrl: string;
-    recap: RecapData; calendar: ReturnType<typeof recapCalendar>; pattern: string;
-}>();
-const copy = computed(() => recapCopy(props.locale.startsWith('fr')));
-const number = (value: number) => value.toLocaleString(props.locale);
-</script>
-
 <template>
     <article class="share-card" :lang="locale">
         <header>
@@ -37,6 +23,20 @@ const number = (value: number) => value.toLocaleString(props.locale);
         <footer><img :src="logoUrl" width="60" height="60" alt="" /><strong>Delight</strong><span>mydelight.app</span></footer>
     </article>
 </template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import RecapCalendar from '@/components/RecapCalendar.vue';
+import RecapRankedBooks from '@/components/RecapRankedBooks.vue';
+import { recapCopy, recapDate, recapStreakDates, type recapCalendar, type RecapData } from '@/annual-recap';
+
+const props = defineProps<{
+    year: number; through: string; isFinal: boolean; locale: string; logoUrl: string;
+    recap: RecapData; calendar: ReturnType<typeof recapCalendar>; pattern: string;
+}>();
+const copy = computed(() => recapCopy(props.locale.startsWith('fr')));
+const number = (value: number) => value.toLocaleString(props.locale);
+</script>
 
 <style scoped>
 .share-card {

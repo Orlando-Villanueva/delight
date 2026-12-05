@@ -36,11 +36,7 @@ class AnnualRecapController extends Controller
         // Keep latest available recap first in the list.
         $latestYear = $availableYears[0];
 
-        if ($year === null) {
-            return redirect()->route('recap.show', ['year' => $latestYear]);
-        }
-
-        if (! in_array($year, $availableYears, true)) {
+        if ($year === null || ! in_array($year, $availableYears, true)) {
             return redirect()->route('recap.show', ['year' => $latestYear]);
         }
 

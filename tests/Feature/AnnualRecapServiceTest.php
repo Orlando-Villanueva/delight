@@ -11,12 +11,18 @@ use App\Services\ReadingLogService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 
+const RECAP_TEST_ACCOUNT_START = '2025-01-01';
+const RECAP_TEST_LIVE_TIME = '2026-12-10 12:00:00';
+const RECAP_TEST_PRIOR_READING_DAY = '2025-12-01';
+const RECAP_TEST_PREVIEW_DATE = '2026-12-21';
+const RECAP_TEST_REPEAT_PASS_DATE = '2026-05-10';
+const RECAP_TEST_FUTURE_PASS_DATE = '2026-12-11';
 it('calculates yearly streak counts consecutive days correctly', function () {
     $user = User::factory()->create();
     $year = 2025;
 
     $dates = [
-        '2025-01-01',
+        RECAP_TEST_ACCOUNT_START,
         '2025-01-02',
         '2025-01-03',
         '2025-01-04',
@@ -298,14 +304,14 @@ it('hides the dashboard card when the view is missing', function () {
 });
 
 it('counts repeat whole-book passes in the year the final required chapter was logged', function () {
-    $this->travelTo(Carbon::parse('2026-12-10 12:00:00', 'UTC'));
-    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'UTC']);
+    $this->travelTo(Carbon::parse(RECAP_TEST_LIVE_TIME, 'UTC'));
+    $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'UTC']);
 
     foreach ([
-        ['2025-12-01', 1], ['2025-12-01', 2], ['2025-12-01', 3], ['2025-12-01', 4],
+        [RECAP_TEST_PRIOR_READING_DAY, 1], [RECAP_TEST_PRIOR_READING_DAY, 2], [RECAP_TEST_PRIOR_READING_DAY, 3], [RECAP_TEST_PRIOR_READING_DAY, 4],
         ['2025-12-31', 1], ['2025-12-31', 2], ['2025-12-31', 3], ['2026-01-02', 4],
-        ['2026-05-10', 1], ['2026-05-10', 2], ['2026-05-10', 3], ['2026-05-10', 4],
-        ['2026-12-11', 1], ['2026-12-11', 2], ['2026-12-11', 3], ['2026-12-11', 4],
+        [RECAP_TEST_REPEAT_PASS_DATE, 1], [RECAP_TEST_REPEAT_PASS_DATE, 2], [RECAP_TEST_REPEAT_PASS_DATE, 3], [RECAP_TEST_REPEAT_PASS_DATE, 4],
+        [RECAP_TEST_FUTURE_PASS_DATE, 1], [RECAP_TEST_FUTURE_PASS_DATE, 2], [RECAP_TEST_FUTURE_PASS_DATE, 3], [RECAP_TEST_FUTURE_PASS_DATE, 4],
     ] as [$date, $chapter]) {
         ReadingLog::factory()->for($user)->create(['book_id' => 8, 'chapter' => $chapter, 'date_read' => $date]);
     }
@@ -320,7 +326,7 @@ it('counts repeat whole-book passes in the year the final required chapter was l
 
 it('selects a 2026 recap highlight from logged activity', function (array $logs, array $highlight) {
     $this->travelTo(Carbon::parse('2026-12-31 12:00:00', 'UTC'));
-    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'UTC']);
+    $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'UTC']);
 
     ReadingLog::factory()->for($user)->createMany($logs);
 
@@ -361,8 +367,8 @@ it('selects a 2026 recap highlight from logged activity', function (array $logs,
 ]);
 
 it('recalculates the 2026 recap when an earlier reading changes a cross-year completion', function () {
-    $this->travelTo(Carbon::parse('2026-12-10 12:00:00', 'UTC'));
-    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'UTC']);
+    $this->travelTo(Carbon::parse(RECAP_TEST_LIVE_TIME, 'UTC'));
+    $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'UTC']);
     ReadingLog::factory()->for($user)->createMany([
         ['book_id' => 8, 'chapter' => 1, 'date_read' => '2025-12-31'],
         ['book_id' => 8, 'chapter' => 2, 'date_read' => '2025-12-31'],
@@ -383,25 +389,25 @@ it('recalculates the 2026 recap when an earlier reading changes a cross-year com
 it('opens the bilingual Vue recap with an account-local cutoff and leaves the 2025 archive on Blade', function () {
     $this->travelTo(Carbon::parse('2026-12-22 02:30:00', 'UTC'));
     $user = User::factory()->create([
-        'created_at' => '2025-01-01',
+        'created_at' => RECAP_TEST_ACCOUNT_START,
         'reading_timezone' => 'America/Toronto',
         'preferred_locale' => 'fr',
     ]);
     ReadingLog::factory()->for($user)->createMany([
         ['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-20'],
-        ['book_id' => 19, 'chapter' => 2, 'date_read' => '2026-12-21'],
+        ['book_id' => 19, 'chapter' => 2, 'date_read' => RECAP_TEST_PREVIEW_DATE],
         ['book_id' => 19, 'chapter' => 3, 'date_read' => '2026-12-22'],
     ]);
 
     $this->actingAs($user)->get(route('recap.show', 2026))
         ->assertInertia(fn ($page) => $page->component('AnnualRecap')
             ->where('reader.locale', 'fr')
-            ->where('through', '2026-12-21')
+            ->where('through', RECAP_TEST_PREVIEW_DATE)
             ->where('isFinal', false)
             ->where('recap.days', 2)
             ->where('recap.books.0.name', 'Psaumes')
             ->where('recap.streak.start', '2026-12-20')
-            ->where('recap.streak.end', '2026-12-21')
+            ->where('recap.streak.end', RECAP_TEST_PREVIEW_DATE)
             ->missing('recap.activity.2026-12-22'));
 
     $this->get(route('recap.show', 2025))->assertViewIs('annual-recap.2025.show');
@@ -409,7 +415,7 @@ it('opens the bilingual Vue recap with an account-local cutoff and leaves the 20
 
 it('advertises the previous year in early January only to readers with activity that year', function () {
     $this->travelTo(Carbon::parse('2027-01-07 12:00:00', 'UTC'));
-    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'UTC']);
+    $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'UTC']);
     ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 1, 'date_read' => '2027-01-01']);
 
     $this->actingAs($user)->get(route('dashboard'))
@@ -461,9 +467,9 @@ it('counts tagged landing requests separately from ordinary homepage requests', 
 });
 
 it('opens the preview at account-local midnight and hides the invitation only after the finished recap is opened', function () {
-    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'America/Toronto']);
+    $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'America/Toronto']);
     ReadingLog::factory()->for($user)->createMany([
-        ['book_id' => 19, 'chapter' => 1, 'date_read' => '2025-12-01'],
+        ['book_id' => 19, 'chapter' => 1, 'date_read' => RECAP_TEST_PRIOR_READING_DAY],
         ['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-01'],
     ]);
     $this->actingAs($user);
@@ -499,7 +505,7 @@ it('persists invitation dismissal across both phases without hiding the recap', 
 
 it('keeps the 2025 archive discoverable from an empty 2026 recap', function () {
     $this->travelTo(Carbon::parse('2027-01-02 12:00:00', 'UTC'));
-    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'UTC']);
+    $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'UTC']);
     ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 1, 'date_read' => '2025-12-24']);
 
     $this->actingAs($user)->get(route('recap.show', 2026))->assertInertia(fn ($page) => $page
@@ -507,9 +513,9 @@ it('keeps the 2025 archive discoverable from an empty 2026 recap', function () {
 });
 
 it('limits the recap test clock to local and staging and avoids persisting simulated final visits', function () {
-    $this->travelTo(Carbon::parse('2026-12-10 12:00:00', 'UTC'));
+    $this->travelTo(Carbon::parse(RECAP_TEST_LIVE_TIME, 'UTC'));
     config(['app.recap_test_date' => '2027-01-01']);
-    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'UTC']);
+    $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'UTC']);
     ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-01']);
 
     $this->actingAs($user)->get(route('recap.show', 2026))->assertRedirect(route('recap.show', 2025));

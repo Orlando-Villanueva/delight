@@ -1,9 +1,3 @@
-<script setup lang="ts">
-import type { RecapData } from '@/annual-recap';
-
-defineProps<{ books: RecapData['books']; locale: string; heading: string; chapters: string }>();
-</script>
-
 <template>
     <section class="recap-books">
         <h2>{{ heading }}</h2>
@@ -16,6 +10,12 @@ defineProps<{ books: RecapData['books']; locale: string; heading: string; chapte
         </ol>
     </section>
 </template>
+
+<script setup lang="ts">
+import type { RecapData } from '@/annual-recap';
+
+defineProps<{ books: RecapData['books']; locale: string; heading: string; chapters: string }>();
+</script>
 
 <style scoped>
 .recap-books h2 { margin: 0 0 var(--books-heading-space, .7rem); font-size: var(--books-heading, .8rem); letter-spacing: .1em; text-transform: uppercase; font-weight: 650; }

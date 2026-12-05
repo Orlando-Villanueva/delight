@@ -1,45 +1,6 @@
-<script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import RecapCalendar from '@/components/RecapCalendar.vue';
-import RecapRankedBooks from '@/components/RecapRankedBooks.vue';
-import RecapShareDialog from '@/components/RecapShareDialog.vue';
-import { recapCalendar, recapCopy, recapDate, recapPattern, recapStreakDates, type RecapData } from '@/annual-recap';
-
-const props = defineProps<{
-    year: number; through: string; isFinal: boolean; recap: RecapData | null;
-    archiveUrl: string | null; eventsUrl: string; logoUrl: string; shareUrl: string;
-}>();
-const page = usePage<{ reader: { locale: string; csrfToken: string; urls: { plans: string } } }>();
-const locale = computed(() => page.props.reader.locale === 'fr' ? 'fr-CA' : 'en');
-const copy = computed(() => recapCopy(locale.value === 'fr-CA'));
-const calendar = computed(() => recapCalendar(props.year, props.through, props.recap?.activity ?? {}, locale.value));
-const pattern = computed(() => recapPattern(calendar.value, props.through, props.isFinal, locale.value));
-const throughLabel = computed(() => recapDate(props.through, locale.value, { month: 'long', day: 'numeric' }));
-const showShare = ref(false);
-const number = (value: number) => value.toLocaleString(locale.value);
-
-type Metric = 'open' | 'share_tap' | 'native_handoff' | 'save_initiated' | 'read_today';
-function track(event: Metric) {
-    void fetch(props.eventsUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': page.props.reader.csrfToken },
-        body: JSON.stringify({ event }),
-        keepalive: true,
-    }).catch(() => {});
-}
-
-function openShare() {
-    showShare.value = true;
-    track('share_tap');
-}
-
-onMounted(() => track('open'));
-</script>
-
 <template>
     <article class="annual-recap mx-auto max-w-4xl space-y-8 px-4 py-8 text-gray-900 sm:space-y-10 sm:px-8 sm:py-12 dark:text-gray-100">
-        <Head :title="`${copy.title} · ${year}`" />
+        <Head><title>{{ copy.title }} · {{ year }}</title></Head>
         <header class="space-y-3">
             <p class="text-xs font-semibold tracking-[.15em] text-[var(--recap-muted)] uppercase">{{ copy.kicker }} · {{ year }}</p>
             <h1 class="text-4xl leading-tight font-semibold tracking-tight sm:text-6xl">{{ copy.title }}</h1>
@@ -96,13 +57,52 @@ onMounted(() => track('open'));
         </template>
 
         <footer class="flex flex-wrap items-center gap-4">
-            <Link :href="page.props.reader.urls.plans" class="inline-flex min-h-11 items-center rounded-lg border border-[var(--recap-rule)] px-4 font-semibold" @click="track('read_today')">
+            <Link :href="page.props.reader.urls.plans" class="inline-flex min-h-11 items-center rounded-lg border border-[var(--recap-rule)] px-4 font-semibold" @start="track('read_today')">
                 {{ copy.read }}
             </Link>
             <a v-if="archiveUrl" :href="archiveUrl" class="inline-flex min-h-11 items-center text-sm font-medium text-primary-700 underline underline-offset-4 focus-visible:outline-2 dark:text-primary-300">{{ copy.archive }}</a>
         </footer>
     </article>
 </template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import RecapCalendar from '@/components/RecapCalendar.vue';
+import RecapRankedBooks from '@/components/RecapRankedBooks.vue';
+import RecapShareDialog from '@/components/RecapShareDialog.vue';
+import { recapCalendar, recapCopy, recapDate, recapPattern, recapStreakDates, type RecapData } from '@/annual-recap';
+
+const props = defineProps<{
+    year: number; through: string; isFinal: boolean; recap: RecapData | null;
+    archiveUrl: string | null; eventsUrl: string; logoUrl: string; shareUrl: string;
+}>();
+const page = usePage<{ reader: { locale: string; csrfToken: string; urls: { plans: string } } }>();
+const locale = computed(() => page.props.reader.locale === 'fr' ? 'fr-CA' : 'en');
+const copy = computed(() => recapCopy(locale.value === 'fr-CA'));
+const calendar = computed(() => recapCalendar(props.year, props.through, props.recap?.activity ?? {}, locale.value));
+const pattern = computed(() => recapPattern(calendar.value, props.through, props.isFinal, locale.value));
+const throughLabel = computed(() => recapDate(props.through, locale.value, { month: 'long', day: 'numeric' }));
+const showShare = ref(false);
+const number = (value: number) => value.toLocaleString(locale.value);
+
+type Metric = 'open' | 'share_tap' | 'native_handoff' | 'save_initiated' | 'read_today';
+function track(event: Metric) {
+    void fetch(props.eventsUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': page.props.reader.csrfToken },
+        body: JSON.stringify({ event }),
+        keepalive: true,
+    }).catch(() => {});
+}
+
+function openShare() {
+    showShare.value = true;
+    track('share_tap');
+}
+
+onMounted(() => track('open'));
+</script>
 
 <style scoped>
 .annual-recap {

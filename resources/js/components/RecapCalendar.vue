@@ -1,9 +1,3 @@
-<script setup lang="ts">
-import type { recapCalendar } from '@/annual-recap';
-
-defineProps<{ calendar: ReturnType<typeof recapCalendar> }>();
-</script>
-
 <template>
     <div class="recap-grid" :style="{ '--weeks': calendar.weeks }" aria-hidden="true">
         <div class="recap-months">
@@ -17,6 +11,12 @@ defineProps<{ calendar: ReturnType<typeof recapCalendar> }>();
         </div>
     </div>
 </template>
+
+<script setup lang="ts">
+import type { recapCalendar } from '@/annual-recap';
+
+defineProps<{ calendar: ReturnType<typeof recapCalendar> }>();
+</script>
 
 <style scoped>
 .recap-grid { --gap: var(--calendar-gap, 2px); }

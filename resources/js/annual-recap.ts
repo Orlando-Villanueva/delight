@@ -7,69 +7,53 @@ export interface RecapData {
     activity: Record<string, number>;
 }
 
-export const recapCopy = (fr: boolean) => fr ? {
-    title: 'Votre année dans la Parole',
-    shareTitle: ['Votre année', 'dans la Parole'],
-    kicker: 'Bilan de lecture Delight',
-    days: 'Jours actifs',
-    chapters: 'Chapitres',
-    completions: 'Livres terminés',
-    streak: 'Meilleure série',
-    books: 'Livres les plus lus',
-    activity: 'Activité quotidienne',
-    calendarDetails: 'Voir les jours de lecture par mois',
-    through: 'Données au',
-    future: 'Les jours à venir sont indiqués par un contour.',
-    emptyTitle: 'Votre année commence par une lecture',
-    emptyText: (year: number) => `Vous n’avez pas consigné de lecture en ${year}.`,
-    archive: 'Voir le bilan 2025',
-    shareReady: 'Votre carte à partager sera prête le 1er janvier.',
-    share: 'Partager le bilan',
-    sharePreview: 'Aperçu du bilan à partager',
-    imageAlt: 'Carte de votre bilan de lecture',
-    save: 'Enregistrer l’image',
-    preparing: 'Préparation de l’image…',
-    retry: 'Réessayer',
-    imageError: 'Impossible de préparer l’image. Veuillez réessayer.',
-    shareError: 'Le partage a échoué. Vous pouvez enregistrer l’image.',
-    read: 'Lire aujourd’hui',
-    caption: 'Mon année dans la Parole avec Delight.',
-    daysText: (count: string, singular: boolean) => `${count} jour${singular ? '' : 's'} de lecture`,
-    streakText: (count: string, singular: boolean) => `${count} jour${singular ? '' : 's'}`,
-    allMonths: (final: boolean) => final ? 'Vous avez lu chaque mois de l’année.' : 'Vous avez lu chaque mois jusqu’à présent.',
-    topMonth: (month: string) => `${month[0].toUpperCase()}${month.slice(1)}, votre mois le plus actif`,
-} : {
-    title: 'Your year in the Word',
-    shareTitle: ['Your year', 'in the Word'],
-    kicker: 'Delight reading recap',
-    days: 'Active days',
-    chapters: 'Chapters logged',
-    completions: 'Book completions',
-    streak: 'Longest streak',
-    books: 'Top books',
-    activity: 'Daily activity',
-    calendarDetails: 'See reading days by month',
-    through: 'Through',
-    future: 'Upcoming days are outlined.',
-    emptyTitle: 'Your year starts with a reading',
-    emptyText: (year: number) => `You haven’t logged any reading in ${year}.`,
-    archive: 'View 2025 recap',
-    shareReady: 'Your share card will be ready January 1.',
-    share: 'Share recap',
-    sharePreview: 'Recap share preview',
-    imageAlt: 'Your annual reading recap card',
-    save: 'Save image',
-    preparing: 'Preparing your image…',
-    retry: 'Try again',
-    imageError: 'Could not prepare your image. Please try again.',
-    shareError: 'Could not share your image. You can still save it.',
-    read: 'Read today',
-    caption: 'My year in the Word with Delight.',
-    daysText: (count: string, singular: boolean) => `${count} reading day${singular ? '' : 's'}`,
-    streakText: (count: string, singular: boolean) => `${count} day${singular ? '' : 's'}`,
-    allMonths: (final: boolean) => final ? 'You logged reading in all 12 months.' : 'You’ve logged reading in every month so far.',
-    topMonth: (month: string) => `${month} was your most active month`,
-};
+export function recapCopy(fr: boolean) {
+    const pick = <T>(english: T, french: T): T => fr ? french : english;
+
+    return {
+        title: pick('Your year in the Word', 'Votre année dans la Parole'),
+        shareTitle: pick(['Your year', 'in the Word'], ['Votre année', 'dans la Parole']),
+        kicker: pick('Delight reading recap', 'Bilan de lecture Delight'),
+        days: pick('Active days', 'Jours actifs'),
+        chapters: pick('Chapters logged', 'Chapitres'),
+        completions: pick('Book completions', 'Livres terminés'),
+        streak: pick('Longest streak', 'Meilleure série'),
+        books: pick('Top books', 'Livres les plus lus'),
+        activity: pick('Daily activity', 'Activité quotidienne'),
+        calendarDetails: pick('See reading days by month', 'Voir les jours de lecture par mois'),
+        through: pick('Through', 'Données au'),
+        future: pick('Upcoming days are outlined.', 'Les jours à venir sont indiqués par un contour.'),
+        emptyTitle: pick('Your year starts with a reading', 'Votre année commence par une lecture'),
+        emptyText: (year: number) => pick(`You haven’t logged any reading in ${year}.`, `Vous n’avez pas consigné de lecture en ${year}.`),
+        archive: pick('View 2025 recap', 'Voir le bilan 2025'),
+        shareReady: pick('Your share card will be ready January 1.', 'Votre carte à partager sera prête le 1er janvier.'),
+        share: pick('Share recap', 'Partager le bilan'),
+        sharePreview: pick('Recap share preview', 'Aperçu du bilan à partager'),
+        imageAlt: pick('Your annual reading recap card', 'Carte de votre bilan de lecture'),
+        save: pick('Save image', 'Enregistrer l’image'),
+        preparing: pick('Preparing your image…', 'Préparation de l’image…'),
+        retry: pick('Try again', 'Réessayer'),
+        imageError: pick('Could not prepare your image. Please try again.', 'Impossible de préparer l’image. Veuillez réessayer.'),
+        shareError: pick('Could not share your image. You can still save it.', 'Le partage a échoué. Vous pouvez enregistrer l’image.'),
+        read: pick('Read today', 'Lire aujourd’hui'),
+        caption: pick('My year in the Word with Delight.', 'Mon année dans la Parole avec Delight.'),
+        daysText: (count: string, singular: boolean) => pick(`${count} reading day${singular ? '' : 's'}`, `${count} jour${singular ? '' : 's'} de lecture`),
+        streakText: (count: string, singular: boolean) => pick(`${count} day${singular ? '' : 's'}`, `${count} jour${singular ? '' : 's'}`),
+        allMonths: (final: boolean) => final
+            ? pick('You logged reading in all 12 months.', 'Vous avez lu chaque mois de l’année.')
+            : pick('You’ve logged reading in every month so far.', 'Vous avez lu chaque mois jusqu’à présent.'),
+        topMonth: (month: string) => pick(`${month} was your most active month`, `${month[0].toUpperCase()}${month.slice(1)}, votre mois le plus actif`),
+    };
+}
+
+function recapDayState(inYear: boolean, future: boolean, count: number) {
+    if (!inYear) return 'outside';
+    if (future) return 'future';
+    if (count > 8) return 'four';
+    if (count > 5) return 'three';
+    if (count > 2) return 'two';
+    return count > 0 ? 'one' : 'none';
+}
 
 export function recapCalendar(year: number, through: string, activity: Record<string, number>, locale: string) {
     const first = new Date(Date.UTC(year, 0, 1));
@@ -86,14 +70,15 @@ export function recapCalendar(year: number, through: string, activity: Record<st
     while (cursor <= lastCell) {
         const date = cursor.toISOString().slice(0, 10);
         const count = activity[date] ?? 0;
-        const state = cursor.getUTCFullYear() !== year ? 'outside' : date > through ? 'future'
-            : count > 8 ? 'four' : count > 5 ? 'three' : count > 2 ? 'two' : count > 0 ? 'one' : 'none';
+        const inYear = cursor.getUTCFullYear() === year;
+        const future = date > through;
+        const state = recapDayState(inYear, future, count);
         const month = cursor.getUTCMonth();
-        if (cursor.getUTCFullYear() === year) {
+        if (inYear) {
             if (cursor.getUTCDate() === 1) {
                 months.push({ month, week: Math.floor(days.length / 7) + 1, short: short.format(cursor), name: long.format(cursor), days: 0 });
             }
-            if (count > 0 && date <= through) months[month].days++;
+            if (count > 0 && !future) months[month].days++;
         }
         days.push({ date, count, state });
         cursor.setUTCDate(cursor.getUTCDate() + 1);

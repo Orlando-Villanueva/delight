@@ -34,6 +34,11 @@ class AnnualRecapService
             return $this->getLiveRecap($user, $year, $accountNow);
         }
 
+        return $this->getArchivedRecap($user, $year, $accountNow);
+    }
+
+    private function getArchivedRecap(User $user, int $year, CarbonInterface $accountNow): array
+    {
         $existingRecap = AnnualRecap::query()
             ->where('user_id', $user->id)
             ->where('year', $year)
@@ -274,15 +279,12 @@ class AnnualRecapService
         $activeDays = $recap['active_days_count'];
 
         // Compare unlike achievements by milestone tier, then use a stable tie order.
-        foreach ([[180, 40, 50], [90, 20, 35]] as [$streakThreshold, $completionThreshold, $breadthThreshold]) {
-            if ($streak >= $streakThreshold) {
-                return ['type' => 'streak', 'count' => $streak];
-            }
-            if ($completions >= $completionThreshold) {
-                return ['type' => 'book_completions', 'count' => $completions];
-            }
-            if ($breadth >= $breadthThreshold) {
-                return ['type' => 'books_read', 'count' => $breadth];
+        $achievements = ['streak' => $streak, 'book_completions' => $completions, 'books_read' => $breadth];
+        foreach ([[180, 40, 50], [90, 20, 35]] as $tier) {
+            foreach (array_combine(array_keys($achievements), $tier) as $type => $threshold) {
+                if ($achievements[$type] >= $threshold) {
+                    return ['type' => $type, 'count' => $achievements[$type]];
+                }
             }
         }
 
@@ -291,23 +293,20 @@ class AnnualRecapService
             ->sortDesc();
         $availableMonths = $end->month - $start->month + 1;
 
-        if ($availableMonths >= 6 && $monthCounts->count() === $availableMonths) {
-            return ['type' => 'reading_every_month', 'count' => $availableMonths];
-        }
-        if ($streak >= 14) {
-            return ['type' => 'streak', 'count' => $streak];
-        }
-        if ($completions > 0) {
-            return ['type' => 'book_completions', 'count' => $completions];
-        }
-
         $bestMonth = $monthCounts->first();
         $nextMonth = $monthCounts->values()->get(1, 0);
-        if ($monthCounts->count() >= 2 && $bestMonth >= 5 && $bestMonth >= $nextMonth + 2 && $bestMonth * 4 >= $activeDays) {
-            return ['type' => 'standout_month', 'count' => $bestMonth, 'month' => $monthCounts->keys()->first()];
-        }
 
-        return ['type' => 'active_days', 'count' => $activeDays];
+        return match (true) {
+            $availableMonths >= 6 && $monthCounts->count() === $availableMonths => [
+                'type' => 'reading_every_month', 'count' => $availableMonths,
+            ],
+            $streak >= 14 => ['type' => 'streak', 'count' => $streak],
+            $completions > 0 => ['type' => 'book_completions', 'count' => $completions],
+            $monthCounts->count() >= 2 && $bestMonth >= 5 && $bestMonth >= $nextMonth + 2 && $bestMonth * 4 >= $activeDays => [
+                'type' => 'standout_month', 'count' => $bestMonth, 'month' => $monthCounts->keys()->first(),
+            ],
+            default => ['type' => 'active_days', 'count' => $activeDays],
+        };
     }
 
     private function normalizeRecap(array $recap): array

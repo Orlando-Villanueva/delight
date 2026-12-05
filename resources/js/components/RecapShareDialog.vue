@@ -1,3 +1,26 @@
+<template>
+    <div>
+        <ReaderDialog labelledby="recap-share-title" size="lg" :busy="sharing" @close="$emit('close')">
+            <div class="space-y-4 p-5">
+                <h2 id="recap-share-title" class="pe-11 text-lg font-semibold">{{ copy.sharePreview }}</h2>
+                <img v-if="imageUrl" :src="imageUrl" :alt="copy.imageAlt" class="mx-auto max-h-[62dvh] max-w-full rounded-sm object-contain" />
+                <output v-if="pending" class="block">{{ copy.preparing }}</output>
+                <p v-if="error" role="alert" class="text-red-700 dark:text-red-300">{{ error }}</p>
+                <div class="flex flex-wrap gap-3">
+                    <button v-if="sharePayload" type="button" :disabled="sharing" class="min-h-11 rounded-lg bg-primary-600 px-4 font-medium text-white disabled:opacity-60" @click="share">{{ copy.share }}</button>
+                    <a v-if="file" :href="imageUrl" :download="file.name" class="inline-flex min-h-11 items-center rounded-lg border px-4 font-medium" @click="$emit('save')">{{ copy.save }}</a>
+                    <button v-if="error && !file" type="button" class="min-h-11 rounded-lg border px-4" @click="prepare">{{ copy.retry }}</button>
+                </div>
+            </div>
+        </ReaderDialog>
+        <Teleport to="body">
+            <div v-if="!imageUrl" ref="exportRoot" aria-hidden="true" inert class="pointer-events-none fixed -left-[12000px] top-0">
+                <RecapShareCard v-bind="props" />
+            </div>
+        </Teleport>
+    </div>
+</template>
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import ReaderDialog from '@/components/ReaderDialog.vue';
@@ -34,13 +57,27 @@ async function loadExporter(): Promise<ImageExporter> {
     return new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js';
-        script.onload = () => {
-            if (exportWindow.htmlToImage) resolve(exportWindow.htmlToImage);
-            else reject(new Error('Image exporter unavailable'));
+        script.integrity = 'sha384-lELZMVO0WZSKHeOrm8rKLCq9ZXjY1+2I9uL/QyDxIXSd83b3/z5xBXb1uDoFi3P/';
+        script.crossOrigin = 'anonymous';
+
+        const cleanup = () => {
+            window.clearTimeout(timeout);
+            script.onload = null;
+            script.onerror = null;
             script.remove();
         };
+        const timeout = window.setTimeout(() => {
+            cleanup();
+            reject(new Error('Image exporter timed out'));
+        }, 10_000);
+
+        script.onload = () => {
+            cleanup();
+            if (exportWindow.htmlToImage) resolve(exportWindow.htmlToImage);
+            else reject(new Error('Image exporter unavailable'));
+        };
         script.onerror = () => {
-            script.remove();
+            cleanup();
             reject(new Error('Image exporter could not load'));
         };
         document.head.append(script);
@@ -90,29 +127,9 @@ async function share() {
 }
 
 onMounted(() => void prepare());
+
 onBeforeUnmount(() => {
     disposed = true;
     if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
 });
 </script>
-
-<template>
-    <ReaderDialog labelledby="recap-share-title" size="lg" :busy="sharing" @close="$emit('close')">
-        <div class="space-y-4 p-5">
-            <h2 id="recap-share-title" class="pe-11 text-lg font-semibold">{{ copy.sharePreview }}</h2>
-            <img v-if="imageUrl" :src="imageUrl" :alt="copy.imageAlt" class="mx-auto max-h-[62dvh] max-w-full rounded-sm object-contain" />
-            <p v-if="pending" role="status">{{ copy.preparing }}</p>
-            <p v-if="error" role="alert" class="text-red-700 dark:text-red-300">{{ error }}</p>
-            <div class="flex flex-wrap gap-3">
-                <button v-if="sharePayload" type="button" :disabled="sharing" class="min-h-11 rounded-lg bg-primary-600 px-4 font-medium text-white disabled:opacity-60" @click="share">{{ copy.share }}</button>
-                <a v-if="file" :href="imageUrl" :download="file.name" class="inline-flex min-h-11 items-center rounded-lg border px-4 font-medium" @click="$emit('save')">{{ copy.save }}</a>
-                <button v-if="error && !file" type="button" class="min-h-11 rounded-lg border px-4" @click="prepare">{{ copy.retry }}</button>
-            </div>
-        </div>
-    </ReaderDialog>
-    <Teleport to="body">
-        <div v-if="!imageUrl" ref="exportRoot" aria-hidden="true" inert class="pointer-events-none fixed -left-[12000px] top-0">
-            <RecapShareCard v-bind="props" />
-        </div>
-    </Teleport>
-</template>
