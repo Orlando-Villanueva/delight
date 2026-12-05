@@ -31,7 +31,7 @@ class SendPublishedAnnouncementEmails extends Command
      */
     public function handle(AnnouncementEmailDeliveryService $deliveryService): int
     {
-        $lock = Cache::lock('send-published-announcement-emails', 1200);
+        $lock = Cache::lock(AnnouncementEmailDeliveryService::PROCESSING_LOCK, 1200);
 
         if (! $lock->get()) {
             $this->info('Announcement email processing is already running.');
@@ -140,6 +140,7 @@ class SendPublishedAnnouncementEmails extends Command
     private function pendingDeliveryCount(): int
     {
         return AnnouncementEmailDelivery::query()
+            ->whereHas('announcement', fn ($query) => $query->withoutRecapEmailCampaign())
             ->whereNull('sent_at')
             ->whereNull('skipped_at')
             ->whereNull('failed_at')

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Contracts\ReadingLogInterface;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -79,6 +80,12 @@ class ReadingLog extends Model implements ReadingLogInterface
         }
 
         return $query;
+    }
+
+    public function scopeInRecapYear(Builder $query, int $year): Builder
+    {
+        return $query->where('date_read', '>=', "{$year}-01-01")
+            ->where('date_read', '<', ($year + 1).'-01-01');
     }
 
     /**

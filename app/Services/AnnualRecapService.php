@@ -170,7 +170,7 @@ class AnnualRecapService
         $userStart = Carbon::parse($user->created_at)->setTimezone($timezone)->startOfDay();
         $today = $accountNow->copy()->startOfDay();
         $firstLogDate = $user->readingLogs()
-            ->whereBetween('date_read', [$yearStart, $yearEnd])
+            ->inRecapYear($year)
             ->min('date_read');
 
         if (! $firstLogDate) {
@@ -188,7 +188,8 @@ class AnnualRecapService
 
         // Get all logs for the recap window
         $logs = $user->readingLogs()
-            ->whereBetween('date_read', [$effectiveStart, $effectiveEnd])
+            ->where('date_read', '>=', $effectiveStart->toDateString())
+            ->where('date_read', '<', $effectiveEnd->copy()->addDay()->toDateString())
             ->get();
 
         if ($logs->isEmpty()) {

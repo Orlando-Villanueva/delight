@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\AnnouncementEmailDelivery;
 use App\Models\User;
 use App\Services\AnnouncementEmailContentRenderer;
+use App\Services\RecapEmailCampaign;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -29,6 +30,9 @@ class AnnouncementEmail extends Mailable
     public string $announcementUrl;
 
     private ?string $testMessageId = null;
+
+    /** @var array{subject: string, body: string, cta: string, unsubscribe: string}|null */
+    private ?array $recapCopy = null;
 
     public function __construct(
         public Announcement $announcement,
@@ -60,7 +64,14 @@ class AnnouncementEmail extends Mailable
             now()->addDays(365)
         );
 
-        $this->announcementUrl = route('announcements.show', $announcement->slug);
+        if ($announcement->is_recap_email_campaign) {
+            $copy = json_decode($announcement->content, true, flags: JSON_THROW_ON_ERROR);
+            $this->recapCopy = $copy[$delivery->recipient_locale];
+            $this->locale($delivery->recipient_locale);
+            $this->announcementUrl = route('recap.show', ['year' => RecapEmailCampaign::YEAR]);
+        } else {
+            $this->announcementUrl = route('announcements.show', $announcement->slug);
+        }
     }
 
     public static function forTest(Announcement $announcement): self
@@ -75,7 +86,7 @@ class AnnouncementEmail extends Mailable
     {
         return new Envelope(
             from: new Address(config('mail.updates_from.address'), config('mail.updates_from.name')),
-            subject: ($this->isTest ? '[TEST] ' : '').$this->announcement->title,
+            subject: $this->recapCopy['subject'] ?? (($this->isTest ? '[TEST] ' : '').$this->announcement->title),
         );
     }
 
@@ -84,6 +95,14 @@ class AnnouncementEmail extends Mailable
      */
     public function content(): Content
     {
+        if ($this->recapCopy !== null) {
+            return new Content(
+                view: 'emails.recap-campaign',
+                text: 'emails.recap-campaign-text',
+                with: ['copy' => $this->recapCopy],
+            );
+        }
+
         return new Content(
             view: 'emails.announcement',
             with: [
