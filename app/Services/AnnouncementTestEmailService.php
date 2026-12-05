@@ -16,7 +16,7 @@ class AnnouncementTestEmailService
     {
         $announcement->refresh();
 
-        if (! $announcement->is_draft) {
+        if (! $announcement->is_draft || $announcement->is_recap_email_campaign) {
             throw ValidationException::withMessages(['draft' => 'Only an existing draft announcement can be tested.']);
         }
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonInterval;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,6 +25,7 @@ class Announcement extends Model
         'hero_image_path',
         'social_image_path',
         'is_draft',
+        'is_recap_email_campaign',
         'starts_at',
         'ends_at',
         'sent_via_email_at',
@@ -34,6 +36,7 @@ class Announcement extends Model
 
     protected $casts = [
         'is_draft' => 'boolean',
+        'is_recap_email_campaign' => 'boolean',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'sent_via_email_at' => 'datetime',
@@ -42,13 +45,18 @@ class Announcement extends Model
         'email_broadcast_completed_at' => 'datetime',
     ];
 
+    public function scopeWithoutRecapEmailCampaign(Builder $query): Builder
+    {
+        return $query->where('is_recap_email_campaign', false);
+    }
+
     /**
      * Scope a query to include published announcements even if they are expired,
      * so direct URLs remain available while lists can still hide expired items.
      */
     public function scopePublished($query)
     {
-        return $query->where('is_draft', false)
+        return $query->withoutRecapEmailCampaign()->where('is_draft', false)
             ->where(function ($q) {
                 $q->whereNull('starts_at')
                     ->orWhere('starts_at', '<=', now());
@@ -57,7 +65,7 @@ class Announcement extends Model
 
     public function isPublished(): bool
     {
-        return ! $this->is_draft
+        return ! $this->is_recap_email_campaign && ! $this->is_draft
             && ($this->starts_at === null || $this->starts_at->lte(now()));
     }
 

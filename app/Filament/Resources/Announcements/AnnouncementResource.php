@@ -56,7 +56,7 @@ class AnnouncementResource extends Resource
     /** @return Builder<Announcement> */
     public static function getEloquentQuery(): Builder
     {
-        return app(AnnouncementDeliveryStatusService::class)->withDeliveryCounts(parent::getEloquentQuery());
+        return app(AnnouncementDeliveryStatusService::class)->withDeliveryCounts(parent::getEloquentQuery()->withoutRecapEmailCampaign());
     }
 
     public static function canView(Model $record): bool

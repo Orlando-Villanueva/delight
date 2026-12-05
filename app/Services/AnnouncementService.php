@@ -32,6 +32,8 @@ class AnnouncementService
      */
     public function updateDraft(Announcement $announcement, array $validated): Announcement
     {
+        $this->ensureEditorialAnnouncement($announcement);
+
         if (! $announcement->is_draft) {
             throw new LogicException('Only draft announcements can be edited.');
         }
@@ -43,6 +45,8 @@ class AnnouncementService
 
     public function publishDraft(Announcement $announcement, CarbonInterface $startsAt): Announcement
     {
+        $this->ensureEditorialAnnouncement($announcement);
+
         if (! $announcement->is_draft) {
             throw new LogicException('Only draft announcements can be published.');
         }
@@ -115,6 +119,8 @@ class AnnouncementService
 
     private function validateEmailAuthorization(Announcement $announcement): void
     {
+        $this->ensureEditorialAnnouncement($announcement);
+
         if ($announcement->is_draft) {
             throw ValidationException::withMessages([
                 'announcement' => ['Publish or schedule the announcement before authorizing email.'],
@@ -147,5 +153,12 @@ class AnnouncementService
         }
 
         $this->linkValidator->validate($announcement);
+    }
+
+    private function ensureEditorialAnnouncement(Announcement $announcement): void
+    {
+        if ($announcement->is_recap_email_campaign) {
+            throw ValidationException::withMessages(['announcement' => ['Use the recap email command for this campaign.']]);
+        }
     }
 }

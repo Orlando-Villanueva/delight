@@ -22,7 +22,9 @@ use Throwable;
 
 class AnnouncementEmailDeliveryService
 {
-    private const int MAX_DELIVERIES_PER_RUN = 100;
+    public const int MAX_DELIVERIES_PER_RUN = 100;
+
+    public const string PROCESSING_LOCK = 'send-published-announcement-emails';
 
     private const int MAX_AUTOMATIC_ATTEMPTS = 2;
 
@@ -70,7 +72,7 @@ class AnnouncementEmailDeliveryService
      *     broadcasts_completed: int
      * }
      */
-    public function processDueBroadcasts(): array
+    public function processDueBroadcasts(?Announcement $recapCampaign = null): array
     {
         $summary = [
             'audiences_finalized' => 0,
@@ -80,29 +82,35 @@ class AnnouncementEmailDeliveryService
             'retryable' => 0,
             'deferred' => 0,
             'failed' => 0,
-            'uncertain' => $this->markInterruptedDeliveriesUncertain(),
+            'uncertain' => $this->markInterruptedDeliveriesUncertain($recapCampaign),
             'broadcasts_completed' => 0,
         ];
 
-        Announcement::query()
-            ->where('is_draft', false)
-            ->whereNotNull('email_broadcast_authorized_at')
-            ->whereNotNull('starts_at')
-            ->where('starts_at', '<=', now())
-            ->whereNull('email_audience_finalized_at')
-            ->orderBy('id')
-            ->each(function (Announcement $announcement) use (&$summary): void {
-                $summary['recipients_added'] += $this->finalizeAudience($announcement);
-                $summary['audiences_finalized']++;
-            });
+        if ($recapCampaign === null) {
+            Announcement::query()->withoutRecapEmailCampaign()
+                ->where('is_draft', false)
+                ->whereNotNull('email_broadcast_authorized_at')
+                ->whereNotNull('starts_at')
+                ->where('starts_at', '<=', now())
+                ->whereNull('email_audience_finalized_at')
+                ->orderBy('id')
+                ->each(function (Announcement $announcement) use (&$summary): void {
+                    $summary['recipients_added'] += $this->finalizeAudience($announcement);
+                    $summary['audiences_finalized']++;
+                });
+        }
 
-        AnnouncementEmailDelivery::query()
-            ->with(['announcement', 'user'])
-            ->whereNull('sending_at')
-            ->whereNull('sent_at')
-            ->whereNull('skipped_at')
-            ->whereNull('failed_at')
-            ->whereNull('uncertain_at')
+        $deliveries = $this->unclaimed($this->deliveryQuery($recapCampaign))->with(['announcement', 'user']);
+
+        if ($recapCampaign?->ends_at?->lte(now())) {
+            $summary['skipped'] = $deliveries->update([
+                'skipped_at' => now(),
+                'next_attempt_at' => null,
+                'failure_reason' => 'Recap campaign delivery window closed.',
+            ]);
+        }
+
+        $deliveries
             ->where(function ($query): void {
                 $query->whereNull('next_attempt_at')
                     ->orWhere('next_attempt_at', '<=', now());
@@ -110,15 +118,17 @@ class AnnouncementEmailDeliveryService
             ->orderBy('id')
             ->limit(self::MAX_DELIVERIES_PER_RUN)
             ->get()
-            ->each(function (AnnouncementEmailDelivery $delivery) use (&$summary): void {
+            ->each(function (AnnouncementEmailDelivery $delivery) use (&$summary, $recapCampaign): bool {
                 $result = $this->processDelivery($delivery);
 
                 if (array_key_exists($result, $summary)) {
                     $summary[$result]++;
                 }
+
+                return $recapCampaign === null || $result !== 'deferred';
             });
 
-        $summary['broadcasts_completed'] = $this->completeFinishedBroadcasts();
+        $summary['broadcasts_completed'] = $this->completeFinishedBroadcasts($recapCampaign);
 
         return $summary;
     }
@@ -140,36 +150,51 @@ class AnnouncementEmailDeliveryService
             return 'ignored';
         }
 
-        if ($delivery->user->marketing_emails_opted_out_at !== null) {
-            $delivery->forceFill([
-                'skipped_at' => now(),
-                'next_attempt_at' => null,
-                'failure_reason' => 'Recipient opted out before delivery.',
-            ])->save();
+        $isRecapCampaign = $delivery->announcement->is_recap_email_campaign;
+        if ($isRecapCampaign && ($delivery->announcement->email_broadcast_authorized_at === null
+            || $delivery->announcement->email_audience_finalized_at === null
+            || $delivery->announcement->starts_at?->lte(now()) !== true
+            || $delivery->announcement->ends_at === null)) {
+            return 'ignored';
+        }
 
-            return 'skipped';
+        if ($isRecapCampaign && $delivery->announcement->ends_at->lte(now())) {
+            return $this->skipDelivery($delivery, 'Recap campaign delivery window closed.');
+        }
+
+        if ($delivery->user->marketing_emails_opted_out_at !== null) {
+            return $this->skipDelivery($delivery, 'Recipient opted out before delivery.');
         }
 
         $deferral = app(AutomatedEmailCapacityService::class)->reserve('announcement');
 
         if ($deferral !== null) {
-            $delivery->forceFill([
+            $deferred = $this->unclaimed(AnnouncementEmailDelivery::query()->whereKey($delivery->id))->update([
                 'next_attempt_at' => now()->addHour()->startOfHour(),
                 'failure_reason' => $deferral,
-            ])->save();
+            ]);
 
-            return 'deferred';
+            return $deferred === 1 ? 'deferred' : 'ignored';
+        }
+
+        if ($isRecapCampaign) {
+            if ($delivery->announcement->ends_at?->isFuture() !== true) {
+                return $this->skipDelivery($delivery, 'Recap campaign delivery window closed.');
+            }
+
+            $delivery->load('user');
+            if ($delivery->user?->marketing_emails_opted_out_at !== null) {
+                return $this->skipDelivery($delivery, 'Recipient opted out before delivery.');
+            }
+            if ($delivery->user?->email !== $delivery->recipient_email) {
+                return $this->skipDelivery($delivery, 'Recipient email changed before delivery.');
+            }
         }
 
         $messageId = $delivery->message_id ?: $this->messageIdFor($delivery);
         $claimedAt = now();
-        $claimed = AnnouncementEmailDelivery::query()
-            ->whereKey($delivery->id)
-            ->whereNull('sending_at')
-            ->whereNull('sent_at')
-            ->whereNull('skipped_at')
-            ->whereNull('failed_at')
-            ->whereNull('uncertain_at')
+        $claimed = $this->unclaimed(AnnouncementEmailDelivery::query()->whereKey($delivery->id))
+            ->where(fn (Builder $query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', $claimedAt))
             ->increment('attempt_count', 1, [
                 'message_id' => $messageId,
                 'sending_at' => $claimedAt,
@@ -188,9 +213,21 @@ class AnnouncementEmailDeliveryService
         ])->syncOriginal();
 
         try {
-            $sentMessage = Mail::to($delivery->recipient_email)->send(
-                new AnnouncementEmail($delivery->announcement, $delivery->user, $delivery)
-            );
+            $mail = new AnnouncementEmail($delivery->announcement, $delivery->user, $delivery);
+            $recipient = Mail::to($delivery->recipient_email);
+
+            if ($isRecapCampaign && $delivery->announcement->ends_at->lte(now())) {
+                $delivery->forceFill([
+                    'attempt_count' => $delivery->attempt_count - 1,
+                    'sending_at' => null,
+                    'skipped_at' => now(),
+                    'failure_reason' => 'Recap campaign delivery window closed.',
+                ])->save();
+
+                return 'skipped';
+            }
+
+            $sentMessage = $recipient->send($mail);
         } catch (MailerTransportException $exception) {
             return $this->recordFailure($delivery, $exception);
         }
@@ -209,7 +246,7 @@ class AnnouncementEmailDeliveryService
 
     public function retryFailedDelivery(AnnouncementEmailDelivery $delivery): bool
     {
-        $retried = AnnouncementEmailDelivery::query()
+        $retried = $this->deliveryQuery(null)
             ->whereKey($delivery->id)
             ->whereNotNull('failed_at')
             ->whereNull('sent_at')
@@ -272,11 +309,13 @@ class AnnouncementEmailDeliveryService
             ->whereNull('uncertain_at');
     }
 
-    public function completeFinishedBroadcasts(): int
+    public function completeFinishedBroadcasts(?Announcement $recapCampaign = null): int
     {
         $completedCount = 0;
 
         Announcement::query()
+            ->when($recapCampaign === null, fn (Builder $query) => $query->withoutRecapEmailCampaign(),
+                fn (Builder $query) => $query->whereKey($recapCampaign->id))
             ->whereNotNull('email_broadcast_authorized_at')
             ->whereNotNull('email_audience_finalized_at')
             ->whereNull('email_broadcast_completed_at')
@@ -358,9 +397,40 @@ class AnnouncementEmailDeliveryService
         return $recipientsAdded;
     }
 
-    private function markInterruptedDeliveriesUncertain(): int
+    /** @return Builder<AnnouncementEmailDelivery> */
+    private function deliveryQuery(?Announcement $recapCampaign): Builder
     {
+        if ($recapCampaign !== null) {
+            return $recapCampaign->emailDeliveries()->getQuery();
+        }
+
         return AnnouncementEmailDelivery::query()
+            ->whereHas('announcement', fn (Builder $query) => $query->withoutRecapEmailCampaign());
+    }
+
+    private function skipDelivery(AnnouncementEmailDelivery $delivery, string $reason): string
+    {
+        $skipped = $this->unclaimed(AnnouncementEmailDelivery::query()->whereKey($delivery->id))->update([
+            'skipped_at' => now(),
+            'next_attempt_at' => null,
+            'failure_reason' => $reason,
+        ]);
+
+        return $skipped === 1 ? 'skipped' : 'ignored';
+    }
+
+    /** @param Builder<AnnouncementEmailDelivery> $query
+     * @return Builder<AnnouncementEmailDelivery>
+     */
+    private function unclaimed(Builder $query): Builder
+    {
+        return $query->whereNull('sending_at')->whereNull('sent_at')->whereNull('skipped_at')
+            ->whereNull('failed_at')->whereNull('uncertain_at');
+    }
+
+    private function markInterruptedDeliveriesUncertain(?Announcement $recapCampaign): int
+    {
+        return $this->deliveryQuery($recapCampaign)
             ->whereNotNull('sending_at')
             ->where('sending_at', '<=', now()->subMinutes(self::STALE_SENDING_MINUTES))
             ->whereNull('sent_at')

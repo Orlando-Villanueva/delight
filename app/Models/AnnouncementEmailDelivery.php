@@ -16,6 +16,7 @@ class AnnouncementEmailDelivery extends Model
         'announcement_id',
         'user_id',
         'recipient_email',
+        'recipient_locale',
         'attempt_count',
         'message_id',
         'provider_message_id',
