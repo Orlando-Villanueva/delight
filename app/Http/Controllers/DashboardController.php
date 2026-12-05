@@ -58,6 +58,13 @@ class DashboardController extends Controller
             $accountNow
         );
         $recapCard = $this->recapService->getDashboardCardState($accountNow);
+        if ($recapCard['show'] && $recapCard['year'] === AnnualRecapService::VUE_RECAP_YEAR) {
+            $yearStart = $accountNow->copy()->setDate($recapCard['year'], 1, 1)->startOfDay();
+            $yearEnd = $yearStart->copy()->endOfYear();
+            $end = $accountNow->lt($yearEnd) ? $accountNow : $yearEnd;
+            $recapCard['show'] = $user->readingLogs()->dateRange($yearStart, $end)->exists();
+            $recapCard['end_label'] = $end->locale(app()->getLocale())->isoFormat('LL');
+        }
         $calendarData = $this->statisticsService->getMonthlyCalendarData($user);
         $dashboardMilestone = $this->achievementService->getDashboardMilestone($user, $stats['book_progress']);
 

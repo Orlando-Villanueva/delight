@@ -7,7 +7,8 @@
         <p class="sr-only" role="status">{{ announcement }}</p>
         <section v-if="recap.show" aria-labelledby="dashboard-recap-title" class="rounded-xl border border-primary-200 bg-primary-50 p-5 dark:border-primary-800 dark:bg-primary-900/20">
             <h2 id="dashboard-recap-title" class="text-lg font-semibold text-gray-900 dark:text-white">{{ copy.recapLive(recap.year) }}</h2>
-            <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ copy.recapTeaser }}</p>
+            <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ recap.year === 2026 ? copy.recapActivity : copy.recapTeaser }}</p>
+            <p v-if="recap.year === 2026 && !recap.isFinal" class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ copy.recapThrough(recap.endLabel) }}</p>
             <a :href="recap.url" class="mt-3 inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-primary-300">{{ copy.viewRecap }}</a>
         </section>
         <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">

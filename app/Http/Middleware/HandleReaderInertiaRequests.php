@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Announcement;
+use App\Services\AnnualRecapService;
 use App\Services\ReadingPlanService;
 use Closure;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ class HandleReaderInertiaRequests extends Middleware
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->is('dashboard', 'feedback', 'settings', 'logs/create', 'logs', 'logs/*', 'achievements', 'plans', 'plans/*', 'onboarding/*')) {
+        if (! $request->is('dashboard', 'feedback', 'settings', 'logs/create', 'logs', 'logs/*', 'achievements', 'recap/'.AnnualRecapService::VUE_RECAP_YEAR, 'plans', 'plans/*', 'onboarding/*')) {
             return $next($request);
         }
 
