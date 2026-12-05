@@ -24,7 +24,11 @@ class AnnualRecapService
      */
     public function getRecap(User $user, int $year): array
     {
-        $accountNow = $this->readingCalendar->nowFor($user);
+        $accountNow = $year === self::VUE_RECAP_YEAR ? $this->recapNow($user) : $this->readingCalendar->nowFor($user);
+
+        if ($year === self::VUE_RECAP_YEAR && $this->usesTestDate()) {
+            return $this->normalizeRecap($this->calculateRecap($user, $year, $accountNow));
+        }
 
         if ($year >= $accountNow->year) {
             return $this->getLiveRecap($user, $year, $accountNow);
@@ -78,6 +82,28 @@ class AnnualRecapService
         return $year === self::VUE_RECAP_YEAR ? "{$key}_dated" : $key;
     }
 
+    public function recapNow(User $user): CarbonInterface
+    {
+        $now = $this->readingCalendar->nowFor($user);
+        $testDate = config('app.recap_test_date');
+
+        if ($this->usesTestDate() && is_string($testDate)) {
+            return Carbon::createFromFormat('!Y-m-d', $testDate, $now->getTimezone());
+        }
+
+        return $now;
+    }
+
+    public function usesTestDate(): bool
+    {
+        return app()->environment('local', 'staging') && filled(config('app.recap_test_date'));
+    }
+
+    public function isVueRecapAvailable(CarbonInterface $now): bool
+    {
+        return $now->toDateString() >= self::VUE_RECAP_YEAR.'-12-21';
+    }
+
     /**
      * Get the seasonal dashboard card state for the annual recap.
      */
@@ -86,13 +112,13 @@ class AnnualRecapService
         $now = $now?->copy() ?? now();
         $year = $now->year;
         $timezone = $now->getTimezone();
-        $start = Carbon::create($year, 12, 1, 0, 0, 0, $timezone)->startOfDay();
+        $start = Carbon::create($year, 12, $year === self::VUE_RECAP_YEAR ? 21 : 1, 0, 0, 0, $timezone)->startOfDay();
         $yearEnd = Carbon::create($year, 12, 31, 0, 0, 0, $timezone)->endOfDay();
         $windowEnd = $yearEnd->copy()->addWeek();
 
         if (! $now->between($start, $windowEnd)) {
             $previousYear = $year - 1;
-            $previousStart = Carbon::create($previousYear, 12, 1, 0, 0, 0, $timezone)->startOfDay();
+            $previousStart = Carbon::create($previousYear, 12, $previousYear === self::VUE_RECAP_YEAR ? 21 : 1, 0, 0, 0, $timezone)->startOfDay();
             $previousYearEnd = Carbon::create($previousYear, 12, 31, 0, 0, 0, $timezone)->endOfDay();
             $previousWindowEnd = $previousYearEnd->copy()->addWeek();
 

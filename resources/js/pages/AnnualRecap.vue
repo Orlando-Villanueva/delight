@@ -8,7 +8,7 @@ import { recapCalendar, recapCopy, recapDate, recapPattern, recapStreakDates, ty
 
 const props = defineProps<{
     year: number; through: string; isFinal: boolean; recap: RecapData | null;
-    eventsUrl: string; logoUrl: string; shareUrl: string;
+    archiveUrl: string | null; eventsUrl: string; logoUrl: string; shareUrl: string;
 }>();
 const page = usePage<{ reader: { locale: string; csrfToken: string; urls: { plans: string } } }>();
 const locale = computed(() => page.props.reader.locale === 'fr' ? 'fr-CA' : 'en');
@@ -61,8 +61,9 @@ onMounted(() => track('open'));
                             {{ locale === 'fr-CA' ? (recap.days === 1 ? 'jour de lecture' : 'jours de lecture') : (recap.days === 1 ? 'reading day' : 'reading days') }}
                         </p>
                     </div>
-                    <button type="button" class="min-h-11 rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500" @click="openShare">{{ copy.share }}</button>
+                    <button v-if="isFinal" type="button" class="min-h-11 rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500" @click="openShare">{{ copy.share }}</button>
                 </div>
+                <p v-if="!isFinal" class="text-sm text-[var(--recap-muted)]">{{ copy.shareReady }}</p>
                 <RecapCalendar :calendar="calendar" />
                 <p v-if="pattern" class="text-sm">{{ pattern }}</p>
                 <p v-if="!isFinal" class="text-sm text-[var(--recap-muted)]">{{ copy.future }}</p>
@@ -89,15 +90,16 @@ onMounted(() => track('open'));
 
             <RecapRankedBooks v-if="recap.books.length" :books="recap.books" :heading="copy.books" :locale="locale" chapters="ch." />
 
-            <RecapShareDialog v-if="showShare" :year="year" :through="through" :is-final="isFinal" :recap="recap"
+            <RecapShareDialog v-if="isFinal && showShare" :year="year" :through="through" :is-final="isFinal" :recap="recap"
                 :calendar="calendar" :pattern="pattern" :locale="locale" :logo-url="logoUrl" :share-url="shareUrl"
                 @close="showShare = false" @handoff="track('native_handoff')" @save="track('save_initiated')" />
         </template>
 
-        <footer>
+        <footer class="flex flex-wrap items-center gap-4">
             <Link :href="page.props.reader.urls.plans" class="inline-flex min-h-11 items-center rounded-lg border border-[var(--recap-rule)] px-4 font-semibold" @click="track('read_today')">
                 {{ copy.read }}
             </Link>
+            <a v-if="archiveUrl" :href="archiveUrl" class="inline-flex min-h-11 items-center text-sm font-medium text-primary-700 underline underline-offset-4 focus-visible:outline-2 dark:text-primary-300">{{ copy.archive }}</a>
         </footer>
     </article>
 </template>

@@ -381,28 +381,28 @@ it('recalculates the 2026 recap when an earlier reading changes a cross-year com
 });
 
 it('opens the bilingual Vue recap with an account-local cutoff and leaves the 2025 archive on Blade', function () {
-    $this->travelTo(Carbon::parse('2026-12-02 02:30:00', 'UTC'));
+    $this->travelTo(Carbon::parse('2026-12-22 02:30:00', 'UTC'));
     $user = User::factory()->create([
         'created_at' => '2025-01-01',
         'reading_timezone' => 'America/Toronto',
         'preferred_locale' => 'fr',
     ]);
     ReadingLog::factory()->for($user)->createMany([
-        ['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-11-30'],
-        ['book_id' => 19, 'chapter' => 2, 'date_read' => '2026-12-01'],
-        ['book_id' => 19, 'chapter' => 3, 'date_read' => '2026-12-02'],
+        ['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-20'],
+        ['book_id' => 19, 'chapter' => 2, 'date_read' => '2026-12-21'],
+        ['book_id' => 19, 'chapter' => 3, 'date_read' => '2026-12-22'],
     ]);
 
     $this->actingAs($user)->get(route('recap.show', 2026))
         ->assertInertia(fn ($page) => $page->component('AnnualRecap')
             ->where('reader.locale', 'fr')
-            ->where('through', '2026-12-01')
+            ->where('through', '2026-12-21')
             ->where('isFinal', false)
             ->where('recap.days', 2)
             ->where('recap.books.0.name', 'Psaumes')
-            ->where('recap.streak.start', '2026-11-30')
-            ->where('recap.streak.end', '2026-12-01')
-            ->missing('recap.activity.2026-12-02'));
+            ->where('recap.streak.start', '2026-12-20')
+            ->where('recap.streak.end', '2026-12-21')
+            ->missing('recap.activity.2026-12-22'));
 
     $this->get(route('recap.show', 2025))->assertViewIs('annual-recap.2025.show');
 });
@@ -431,6 +431,7 @@ it('advertises the previous year in early January only to readers with activity 
 });
 
 it('keeps an empty annual recap reachable', function () {
+    $this->travelTo(Carbon::parse('2026-12-24 12:00:00', 'UTC'));
     $this->actingAs(User::factory()->create())->get(route('recap.show', 2026))
         ->assertInertia(fn ($page) => $page->component('AnnualRecap')->where('recap', null));
 });
@@ -457,4 +458,65 @@ it('counts tagged landing requests separately from ordinary homepage requests', 
     ]))->assertOk();
 
     expect(AnnualRecapMetric::totalsForYear(2026))->toBe(['landing_visit' => 1]);
+});
+
+it('opens the preview at account-local midnight and hides the invitation only after the finished recap is opened', function () {
+    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'America/Toronto']);
+    ReadingLog::factory()->for($user)->createMany([
+        ['book_id' => 19, 'chapter' => 1, 'date_read' => '2025-12-01'],
+        ['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-01'],
+    ]);
+    $this->actingAs($user);
+    $this->travelTo(Carbon::parse('2026-12-21 04:59:59', 'UTC'));
+    $this->get(route('recap.show', 2026))->assertRedirect(route('recap.show', 2025));
+    $this->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('recap.show', false));
+
+    $this->travelTo(Carbon::parse('2026-12-21 05:00:00', 'UTC'));
+    $this->get(route('recap.show'))->assertRedirect(route('recap.show', 2026));
+    $this->get(route('recap.show', 2026))->assertInertia(fn ($page) => $page
+        ->where('isFinal', false)->where('archiveUrl', route('recap.show', 2025)));
+    $this->assertDatabaseMissing('annual_recaps', ['user_id' => $user->id, 'year' => 2026]);
+    $this->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('recap.show', true));
+
+    $this->travelTo(Carbon::parse('2027-01-01 05:00:00', 'UTC'));
+    $this->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('recap.show', true));
+    $this->get(route('recap.show', 2026))->assertInertia(fn ($page) => $page->where('isFinal', true));
+    $this->assertDatabaseHas('annual_recaps', ['user_id' => $user->id, 'year' => 2026]);
+    $this->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('recap.show', false));
+});
+
+it('persists invitation dismissal across both phases without hiding the recap', function () {
+    $this->travelTo(Carbon::parse('2026-12-24 12:00:00', 'UTC'));
+    $user = User::factory()->create(['reading_timezone' => 'UTC']);
+    ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-24']);
+
+    $this->actingAs($user)->post(route('recap.dismiss'))->assertRedirect(route('dashboard'));
+    $this->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('recap.show', false));
+    $this->travelTo(Carbon::parse('2027-01-02 12:00:00', 'UTC'));
+    $this->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('recap.show', false));
+    $this->get(route('recap.show', 2026))->assertInertia(fn ($page) => $page->where('isFinal', true));
+});
+
+it('keeps the 2025 archive discoverable from an empty 2026 recap', function () {
+    $this->travelTo(Carbon::parse('2027-01-02 12:00:00', 'UTC'));
+    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'UTC']);
+    ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 1, 'date_read' => '2025-12-24']);
+
+    $this->actingAs($user)->get(route('recap.show', 2026))->assertInertia(fn ($page) => $page
+        ->where('recap', null)->where('archiveUrl', route('recap.show', 2025)));
+});
+
+it('limits the recap test clock to local and staging and avoids persisting simulated final visits', function () {
+    $this->travelTo(Carbon::parse('2026-12-10 12:00:00', 'UTC'));
+    config(['app.recap_test_date' => '2027-01-01']);
+    $user = User::factory()->create(['created_at' => '2025-01-01', 'reading_timezone' => 'UTC']);
+    ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-01']);
+
+    $this->actingAs($user)->get(route('recap.show', 2026))->assertRedirect(route('recap.show', 2025));
+    $this->app->instance('env', 'local');
+    $this->get(route('recap.show', 2026))->assertInertia(fn ($page) => $page
+        ->where('isFinal', true)->where('recap.days', 1));
+
+    $this->assertDatabaseMissing('annual_recaps', ['user_id' => $user->id, 'year' => 2026]);
+    $this->assertDatabaseHas('users', ['id' => $user->id, 'recap_2026_final_seen' => false]);
 });

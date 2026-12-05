@@ -5,11 +5,16 @@
         <p v-if="refreshing" role="status" class="text-sm text-gray-600 dark:text-gray-300">{{ copy.updatingOverview }}</p>
         <div v-if="refreshError" role="alert" class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-red-200 bg-white px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-gray-800 dark:text-red-300"><p>{{ refreshError }}</p><button type="button" class="min-h-11 rounded-lg font-medium underline underline-offset-4 focus-visible:outline-2" @click="refresh">{{ copy.retry }}</button><a :href="page.props.reader.urls.dashboard" class="inline-flex min-h-11 items-center rounded-lg underline focus-visible:outline-2">{{ copy.refreshPage }}</a></div>
         <p class="sr-only" role="status">{{ announcement }}</p>
-        <section v-if="recap.show" aria-labelledby="dashboard-recap-title" class="rounded-xl border border-primary-200 bg-primary-50 p-5 dark:border-primary-800 dark:bg-primary-900/20">
-            <h2 id="dashboard-recap-title" class="text-lg font-semibold text-gray-900 dark:text-white">{{ copy.recapLive(recap.year) }}</h2>
-            <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ recap.year === 2026 ? copy.recapActivity : copy.recapTeaser }}</p>
-            <p v-if="recap.year === 2026 && !recap.isFinal" class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ copy.recapThrough(recap.endLabel) }}</p>
-            <a :href="recap.url" class="mt-3 inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-primary-300">{{ copy.viewRecap }}</a>
+        <section v-if="recap.show" aria-labelledby="dashboard-recap-title"
+            class="flex flex-col gap-3 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6 dark:border-primary-800 dark:bg-primary-900/20">
+            <div class="min-w-0">
+                <h2 id="dashboard-recap-title" class="font-semibold text-gray-900 dark:text-white">{{ recap.dismissUrl ? copy.recapPreview(recap.year) : copy.recapLive(recap.year) }}</h2>
+                <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">{{ recap.dismissUrl ? (recap.isFinal ? copy.recapActivity : copy.recapShareReady) : copy.recapTeaser }}</p>
+            </div>
+            <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <a :href="recap.url" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">{{ copy.viewRecap }}</a>
+                <Link v-if="recap.dismissUrl" :href="recap.dismissUrl" method="post" as="button" :aria-label="copy.dismissRecap" class="min-h-11 rounded-lg px-2 text-sm text-gray-600 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-300">{{ copy.dismissRecapShort }}</Link>
+            </div>
         </section>
         <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
             <div class="min-w-0 space-y-4">

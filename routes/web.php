@@ -152,6 +152,7 @@ Route::middleware(['auth', EstablishReadingTimezone::class])->group(function () 
     Route::post('/notifications/{announcement}/read', [NotificationController::class, 'markAsRead'])->name('notifications.markAsRead');
 
     // Annual Recap
+    Route::post('/recap/dismiss', [AnnualRecapController::class, 'dismiss'])->name('recap.dismiss');
     Route::post('/recap/events', [AnnualRecapController::class, 'track'])->middleware('throttle:60,1')->name('recap.track');
     Route::get('/recap/{year?}', [AnnualRecapController::class, 'show'])->name('recap.show');
 

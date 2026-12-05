@@ -40,6 +40,6 @@ export type DashboardProps = {
     bookProgress: BibleProgress;
     recentActivity: { id: number; passageText: string; dateRead: string; timeAgo: string }[];
     milestone: DashboardMilestone;
-    recap: { show: boolean; year: number; endLabel: string; isFinal: boolean; url: string };
+    recap: { show: boolean; year: number; endLabel: string; isFinal: boolean; url: string; dismissUrl?: string | null };
     onboarding: DashboardOnboarding;
 };

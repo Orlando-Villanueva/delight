@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'recap_test_date' => env('RECAP_TEST_DATE'),
     /*
     |--------------------------------------------------------------------------
     | Application Name

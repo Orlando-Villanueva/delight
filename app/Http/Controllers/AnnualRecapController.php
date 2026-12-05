@@ -6,7 +6,6 @@ use App\Models\AnnualRecapMetric;
 use App\Models\User;
 use App\Services\AnnualRecapService;
 use App\Services\BibleReferenceService;
-use App\Services\ReadingCalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,13 +20,18 @@ class AnnualRecapController extends Controller
 {
     public function __construct(
         private AnnualRecapService $recapService,
-        private BibleReferenceService $bible,
-        private ReadingCalendarService $calendar
+        private BibleReferenceService $bible
     ) {}
 
     public function show(Request $request, ?int $year = null): BladeView|InertiaResponse|RedirectResponse
     {
-        $availableYears = $this->getAvailableRecapYears();
+        $user = $request->user();
+        $now = $this->recapService->recapNow($user);
+        $availableYears = array_values(array_filter($this->getAvailableRecapYears(),
+            fn (int $available): bool => $available !== AnnualRecapService::VUE_RECAP_YEAR
+                || $this->recapService->isVueRecapAvailable($now)
+        ));
+        abort_if($availableYears === [], 404);
 
         // Keep latest available recap first in the list.
         $latestYear = $availableYears[0];
@@ -42,7 +46,11 @@ class AnnualRecapController extends Controller
 
         $stats = $this->recapService->getRecap($request->user(), $year);
         if ($year === AnnualRecapService::VUE_RECAP_YEAR) {
-            return $this->vueRecap($request->user(), $year, $stats);
+            if ($stats !== [] && $now->year > $year && ! $this->recapService->usesTestDate() && ! $user->recap_2026_final_seen) {
+                $user->forceFill(['recap_2026_final_seen' => true])->saveQuietly();
+            }
+
+            return $this->vueRecap($user, $year, $stats);
         }
 
         $view = "annual-recap.{$year}.show";
@@ -56,6 +64,13 @@ class AnnualRecapController extends Controller
         ]);
     }
 
+    public function dismiss(Request $request): RedirectResponse
+    {
+        $request->user()->forceFill(['recap_2026_dismissed' => true])->saveQuietly();
+
+        return redirect()->route('dashboard', status: 303);
+    }
+
     public function track(Request $request): Response
     {
         $event = $request->validate(['event' => 'required|in:open,share_tap,native_handoff,save_initiated,read_today'])['event'];
@@ -67,7 +82,7 @@ class AnnualRecapController extends Controller
 
     private function vueRecap(User $user, int $year, array $stats): InertiaResponse
     {
-        $today = $this->calendar->nowFor($user);
+        $today = $this->recapService->recapNow($user);
         $lastDay = Carbon::create($year, 12, 31, 0, 0, 0, $today->getTimezone());
         $through = $today->lt($lastDay) ? $today : $lastDay;
         $streak = $stats['yearly_streak'] ?? null;
@@ -93,6 +108,9 @@ class AnnualRecapController extends Controller
                 ])->values()->all(),
                 'activity' => $stats['heatmap_data'],
             ],
+            'archiveUrl' => View::exists('annual-recap.2025.show')
+                && $user->readingLogs()->whereBetween('date_read', ['2025-01-01', '2025-12-31'])->exists()
+                ? route('recap.show', ['year' => 2025]) : null,
             'eventsUrl' => route('recap.track'),
             'logoUrl' => asset('images/logo-512.png'),
             'shareUrl' => 'https://mydelight.app/?utm_source=delight&utm_medium=share&utm_campaign=annual_recap_'.$year,
