@@ -9,6 +9,21 @@ use Laravel\Telescope\Telescope;
 
 class AutomatedEmailCapacityService
 {
+    private const int ACCOUNT_EMAIL_HEADROOM = 100;
+
+    private const int ROLLING_LIMIT = 200;
+
+    public function remainingRollingAllowance(): int
+    {
+        return max(0, self::ROLLING_LIMIT - DB::table('automated_email_reservations')
+            ->where('reserved_at', '>', now()->utc()->subHours(24))->count());
+    }
+
+    public function estimateRemainingFromProviderCredits(int $credits): int
+    {
+        return min($this->remainingRollingAllowance(), max(0, $credits - self::ACCOUNT_EMAIL_HEADROOM));
+    }
+
     public function reserve(string $purpose): ?string
     {
         $mailer = config('mail.default');
@@ -54,14 +69,14 @@ class AutomatedEmailCapacityService
             return 'Brevo returned an unknown or invalid email allowance.';
         }
 
-        if ($credits <= 100) {
+        if ($credits <= self::ACCOUNT_EMAIL_HEADROOM) {
             return 'Waiting for Brevo email capacity while preserving account-email headroom.';
         }
 
         return DB::transaction(function () use ($purpose): ?string {
             DB::table('automated_email_capacity_guards')->where('id', 1)->lockForUpdate()->firstOrFail();
 
-            if (DB::table('automated_email_reservations')->where('reserved_at', '>', now()->utc()->subHours(24))->count() >= 200) {
+            if ($this->remainingRollingAllowance() === 0) {
                 return 'Waiting for the shared 200-email rolling 24-hour allowance.';
             }
 
