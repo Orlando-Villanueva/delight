@@ -87,6 +87,36 @@ export function recapCalendar(year: number, through: string, activity: Record<st
     return { days, months, weeks: days.length / 7 };
 }
 
+// Batch the export squares by color so the image exporter clones only a handful of nodes.
+export function recapCalendarExportGrid(calendar: ReturnType<typeof recapCalendar>, width: number) {
+    const gap = 3;
+    const rows = 7;
+    const cell = (width - (calendar.weeks - 1) * gap) / calendar.weeks;
+    const step = cell + gap;
+    const height = rows * step - gap;
+    const squares = new Map<string, string>();
+
+    calendar.days.forEach(({ state }, index) => {
+        if (state === 'outside') return;
+
+        const inset = state === 'future' ? 0.5 : 0;
+        const x = Math.floor(index / rows) * step + inset;
+        const y = index % rows * step + inset;
+        const side = (cell - inset * 2).toFixed(3);
+        const square = `M${x.toFixed(3)} ${y.toFixed(3)}h${side}v${side}h-${side}z`;
+        squares.set(state, (squares.get(state) ?? '') + square);
+    });
+
+    const paths = Array.from(squares, ([state, d]) => ({
+        state,
+        d,
+        fill: state === 'future' ? 'none' : `var(--recap-${state === 'none' ? 'empty' : state})`,
+        stroke: state === 'future' ? 'var(--recap-empty)' : undefined,
+    }));
+
+    return { viewBox: `0 0 ${width} ${height}`, paths };
+}
+
 export function recapPattern(calendar: ReturnType<typeof recapCalendar>, through: string, final: boolean, locale: string) {
     const copy = recapCopy(locale.startsWith('fr'));
     const elapsed = calendar.months.slice(0, Number(through.slice(5, 7)));

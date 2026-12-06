@@ -5,7 +5,7 @@
                 <h2 id="recap-share-title" class="pe-11 text-lg font-semibold">{{ copy.sharePreview }}</h2>
                 <img v-if="imageUrl" :src="imageUrl" :alt="copy.imageAlt" class="mx-auto max-h-[62dvh] max-w-full rounded-sm object-contain" />
                 <output v-if="pending" class="block">{{ copy.preparing }}</output>
-                <p v-if="error" role="alert" class="text-red-700 dark:text-red-300">{{ error }}</p>
+                <p v-if="error" role="alert" class="text-red-700 dark:text-red-300">{{ error === 'image' ? copy.imageError : copy.shareError }}</p>
                 <div class="flex flex-wrap gap-3">
                     <button v-if="sharePayload" type="button" :disabled="sharing" class="min-h-11 rounded-lg bg-primary-600 px-4 font-medium text-white disabled:opacity-60" @click="share">{{ combinedShare ? copy.saveOrShare : copy.share }}</button>
                     <a v-if="file && !combinedShare" :href="imageUrl" :download="file.name" class="inline-flex min-h-11 items-center rounded-lg border px-4 font-medium" @click="$emit('save')">{{ copy.download }}</a>
@@ -26,10 +26,11 @@ let exporterAttempt = 0;
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import ReaderDialog from '@/components/ReaderDialog.vue';
 import RecapShareCard from '@/components/RecapShareCard.vue';
 import { recapCopy, type recapCalendar, type RecapData } from '@/annual-recap';
+import { useRecapShareImage } from '@/recap-share-image';
 
 const props = defineProps<{
     year: number; through: string; isFinal: boolean; locale: string; logoUrl: string; shareUrl: string;
@@ -38,12 +39,10 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; handoff: []; save: [] }>();
 const copy = computed(() => recapCopy(props.locale.startsWith('fr')));
 const exportRoot = useTemplateRef('exportRoot');
-const file = ref<File>();
-const imageUrl = ref('');
-const error = ref('');
-const pending = ref(false);
-const sharing = ref(false);
-let disposed = false;
+const { file, imageUrl, error, pending, sharing, prepare, handoff, dispose } = useRecapShareImage(
+    `delight-recap-${props.year}.png`,
+    renderImage,
+);
 
 type ImageExporter = { toBlob: (element: HTMLElement, options: Record<string, unknown>) => Promise<Blob | null> };
 const exportWindow = window as Window & { htmlToImage?: ImageExporter };
@@ -117,52 +116,25 @@ async function inlineLogo(logo: HTMLImageElement) {
     }
 }
 
-async function prepare() {
-    if (pending.value || file.value) return;
+async function renderImage(signal: AbortSignal): Promise<Blob | null> {
+    await nextTick();
+    if (signal.aborted) return null;
+    const card = exportRoot.value?.firstElementChild;
+    if (!(card instanceof HTMLElement)) throw new Error('Share card unavailable');
 
-    pending.value = true;
-    error.value = '';
-    try {
-        await nextTick();
-        const card = exportRoot.value?.firstElementChild;
-        if (!(card instanceof HTMLElement)) throw new Error('Share card unavailable');
+    const logo = card.querySelector('img');
+    const [exporter] = await Promise.all([loadExporter(), logo && inlineLogo(logo)]);
+    if (signal.aborted) return null;
 
-        const logo = card.querySelector('img');
-        const [exporter] = await Promise.all([loadExporter(), logo && inlineLogo(logo)]);
-        if (disposed) return;
-
-        const blob = await exporter.toBlob(card, { width: card.offsetWidth, height: card.offsetHeight, pixelRatio: 1, skipFonts: true });
-        if (disposed) return;
-        if (!blob) throw new Error('Share image unavailable');
-
-        file.value = new File([blob], `delight-recap-${props.year}.png`, { type: 'image/png' });
-        imageUrl.value = URL.createObjectURL(file.value);
-    } catch {
-        if (!disposed) error.value = copy.value.imageError;
-    } finally {
-        pending.value = false;
-    }
+    return exporter.toBlob(card, { width: card.offsetWidth, height: card.offsetHeight, pixelRatio: 1, skipFonts: true });
 }
 
-async function share() {
-    if (!sharePayload.value || sharing.value) return;
-
-    sharing.value = true;
-    error.value = '';
-    try {
-        await navigator.share(sharePayload.value);
-        emit('handoff');
-    } catch (exception) {
-        if (!(exception instanceof DOMException && exception.name === 'AbortError')) error.value = copy.value.shareError;
-    } finally {
-        sharing.value = false;
-    }
+function share() {
+    const payload = sharePayload.value;
+    if (payload) void handoff(() => navigator.share(payload), () => emit('handoff'));
 }
 
 onMounted(() => void prepare());
 
-onBeforeUnmount(() => {
-    disposed = true;
-    if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
-});
+onBeforeUnmount(dispose);
 </script>

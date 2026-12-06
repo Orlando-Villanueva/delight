@@ -7,7 +7,7 @@
             </span>
         </div>
         <svg v-if="exportGrid" class="recap-export-days" :viewBox="exportGrid.viewBox">
-            <path v-for="[state, path] in exportGrid.paths" :key="state" :class="state" :d="path" />
+            <path v-for="path in exportGrid.paths" :key="path.state" :d="path.d" :style="{ fill: path.fill, stroke: path.stroke }" />
         </svg>
         <div v-else class="recap-days">
             <span v-for="day in calendar.days" :key="day.date" :class="day.state" />
@@ -17,34 +17,13 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { recapCalendar } from '@/annual-recap';
+import { recapCalendarExportGrid, type recapCalendar } from '@/annual-recap';
 
 const props = defineProps<{ calendar: ReturnType<typeof recapCalendar>; exportWidth?: number }>();
 
-// Batch the export squares by color so the image exporter clones only a handful of nodes.
-const exportGrid = computed(() => {
-    if (!props.exportWidth) return undefined;
-
-    const gap = 3;
-    const rows = 7;
-    const cell = (props.exportWidth - (props.calendar.weeks - 1) * gap) / props.calendar.weeks;
-    const step = cell + gap;
-    const height = rows * step - gap;
-    const paths = new Map<string, string>();
-
-    props.calendar.days.forEach(({ state }, index) => {
-        if (state === 'outside') return;
-
-        const inset = state === 'future' ? 0.5 : 0;
-        const x = Math.floor(index / rows) * step + inset;
-        const y = index % rows * step + inset;
-        const side = (cell - inset * 2).toFixed(3);
-        const square = `M${x.toFixed(3)} ${y.toFixed(3)}h${side}v${side}h-${side}z`;
-        paths.set(state, (paths.get(state) ?? '') + square);
-    });
-
-    return { viewBox: `0 0 ${props.exportWidth} ${height}`, paths };
-});
+const exportGrid = computed(() => props.exportWidth
+    ? recapCalendarExportGrid(props.calendar, props.exportWidth)
+    : undefined);
 </script>
 
 <style scoped>
@@ -63,10 +42,5 @@ const exportGrid = computed(() => {
 .recap-days .two { background: var(--recap-two); }
 .recap-days .three { background: var(--recap-three); }
 .recap-days .four { background: var(--recap-four); }
-.recap-export-days { display: block; width: 100%; fill: var(--recap-empty); }
-.recap-export-days .future { fill: none; stroke: var(--recap-empty); }
-.recap-export-days .one { fill: var(--recap-one); }
-.recap-export-days .two { fill: var(--recap-two); }
-.recap-export-days .three { fill: var(--recap-three); }
-.recap-export-days .four { fill: var(--recap-four); }
+.recap-export-days { display: block; width: 100%; }
 </style>
