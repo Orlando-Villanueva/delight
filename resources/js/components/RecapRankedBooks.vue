@@ -1,5 +1,5 @@
 <template>
-    <section class="recap-books">
+    <section class="recap-books" :class="{ 'recap-books--compact': compact }">
         <h2>{{ heading }}</h2>
         <ol>
             <li v-for="(book, index) in books" :key="book.id">
@@ -14,7 +14,7 @@
 <script setup lang="ts">
 import type { RecapData } from '@/annual-recap';
 
-defineProps<{ books: RecapData['books']; locale: string; heading: string; chapters: string }>();
+defineProps<{ books: RecapData['books']; locale: string; heading: string; chapters: string; compact?: boolean }>();
 </script>
 
 <style scoped>
@@ -27,4 +27,25 @@ li:nth-child(2) .recap-rank { color: var(--recap-silver); }
 li:nth-child(3) .recap-rank { color: var(--recap-bronze); }
 .recap-book-name { min-width: 0; overflow-wrap: anywhere; }
 .recap-book-count { color: var(--recap-muted); font-size: .8em; }
+
+@supports (grid-template-columns: subgrid) {
+    .recap-books--compact ol {
+        width: fit-content;
+        max-width: 100%;
+        grid-template-columns: auto minmax(0, max-content) auto;
+        column-gap: .875rem;
+    }
+
+    .recap-books--compact li {
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+        column-gap: inherit;
+    }
+}
+
+.recap-books--compact .recap-book-count {
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
 </style>
