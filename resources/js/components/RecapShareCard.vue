@@ -1,5 +1,5 @@
 <template>
-    <article class="share-card" :lang="locale">
+    <article class="share-card" :lang="locale" :style="{ width: `${cardWidth}px`, paddingInline: `${cardInset}px` }">
         <header>
             <p class="kicker">{{ copy.kicker }} · {{ year }}</p>
             <h1>{{ copy.title }}</h1>
@@ -7,7 +7,7 @@
         </header>
         <section class="activity">
             <p class="days"><strong>{{ number(recap.days) }}</strong><span>{{ locale.startsWith('fr') ? (recap.days === 1 ? 'jour de lecture' : 'jours de lecture') : (recap.days === 1 ? 'reading day' : 'reading days') }}</span></p>
-            <RecapCalendar :calendar="calendar" />
+            <RecapCalendar :calendar="calendar" :export-width="cardWidth - 2 * cardInset" />
         </section>
         <dl class="totals">
             <div><dt>{{ copy.chapters }}</dt><dd>{{ number(recap.chapters) }}</dd></div>
@@ -33,6 +33,8 @@ const props = defineProps<{
     year: number; through: string; isFinal: boolean; locale: string; logoUrl: string;
     recap: RecapData; calendar: ReturnType<typeof recapCalendar>;
 }>();
+const cardWidth = 1080;
+const cardInset = 64;
 const copy = computed(() => recapCopy(props.locale.startsWith('fr')));
 const number = (value: number) => value.toLocaleString(props.locale);
 </script>
@@ -49,7 +51,6 @@ const number = (value: number) => value.toLocaleString(props.locale);
     --recap-silver: #c2ccd7;
     --recap-bronze: #e5a77d;
     --calendar-gap: 3px;
-    --calendar-radius: 0;
     --calendar-label: 29px;
     --books-heading: 32px;
     --books-heading-space: 17px;
@@ -61,9 +62,8 @@ const number = (value: number) => value.toLocaleString(props.locale);
     --rule: var(--color-gray-700);
     display: flex;
     flex-direction: column;
-    width: 1080px;
     height: 1350px;
-    padding: 58px 64px;
+    padding-block: 58px;
     background: var(--color-gray-900);
     color: var(--color-gray-100);
     font: 30px/1.25 system-ui, sans-serif;

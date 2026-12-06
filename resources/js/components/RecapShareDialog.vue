@@ -21,6 +21,10 @@
     </div>
 </template>
 
+<script lang="ts">
+let exporterAttempt = 0;
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import ReaderDialog from '@/components/ReaderDialog.vue';
@@ -56,7 +60,10 @@ async function loadExporter(): Promise<ImageExporter> {
 
     return new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js';
+        const source = '/js/vendor/html-to-image-1.11.11.min.js';
+        // A retry must not rejoin the timed-out request still held by the browser.
+        script.src = exporterAttempt === 0 ? source : `${source}?retry=${exporterAttempt}`;
+        exporterAttempt++;
         script.integrity = 'sha384-lELZMVO0WZSKHeOrm8rKLCq9ZXjY1+2I9uL/QyDxIXSd83b3/z5xBXb1uDoFi3P/';
         script.crossOrigin = 'anonymous';
 
@@ -84,6 +91,29 @@ async function loadExporter(): Promise<ImageExporter> {
     });
 }
 
+async function inlineLogo(logo: HTMLImageElement) {
+    await logo.decode();
+    const originalSrc = logo.src;
+    if (originalSrc.startsWith('data:')) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = logo.width;
+    canvas.height = logo.height;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    try {
+        context.drawImage(logo, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/png');
+        if (dataUrl === 'data:,') return;
+
+        logo.src = dataUrl;
+        await logo.decode();
+    } catch {
+        if (logo.src !== originalSrc) logo.src = originalSrc;
+    }
+}
+
 async function prepare() {
     if (pending.value || file.value) return;
 
@@ -95,7 +125,7 @@ async function prepare() {
         if (!(card instanceof HTMLElement)) throw new Error('Share card unavailable');
 
         const logo = card.querySelector('img');
-        const [exporter] = await Promise.all([loadExporter(), logo?.decode()]);
+        const [exporter] = await Promise.all([loadExporter(), logo && inlineLogo(logo)]);
         if (disposed) return;
 
         const blob = await exporter.toBlob(card, { width: card.offsetWidth, height: card.offsetHeight, pixelRatio: 1, skipFonts: true });
