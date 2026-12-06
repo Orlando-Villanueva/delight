@@ -7,8 +7,8 @@
                 <output v-if="pending" class="block">{{ copy.preparing }}</output>
                 <p v-if="error" role="alert" class="text-red-700 dark:text-red-300">{{ error }}</p>
                 <div class="flex flex-wrap gap-3">
-                    <button v-if="sharePayload" type="button" :disabled="sharing" class="min-h-11 rounded-lg bg-primary-600 px-4 font-medium text-white disabled:opacity-60" @click="share">{{ copy.share }}</button>
-                    <a v-if="file" :href="imageUrl" :download="file.name" class="inline-flex min-h-11 items-center rounded-lg border px-4 font-medium" @click="$emit('save')">{{ copy.save }}</a>
+                    <button v-if="sharePayload" type="button" :disabled="sharing" class="min-h-11 rounded-lg bg-primary-600 px-4 font-medium text-white disabled:opacity-60" @click="share">{{ combinedShare ? copy.saveOrShare : copy.share }}</button>
+                    <a v-if="file && !combinedShare" :href="imageUrl" :download="file.name" class="inline-flex min-h-11 items-center rounded-lg border px-4 font-medium" @click="$emit('save')">{{ copy.download }}</a>
                     <button v-if="error && !file" type="button" class="min-h-11 rounded-lg border px-4" @click="prepare">{{ copy.retry }}</button>
                 </div>
             </div>
@@ -47,6 +47,8 @@ let disposed = false;
 
 type ImageExporter = { toBlob: (element: HTMLElement, options: Record<string, unknown>) => Promise<Blob | null> };
 const exportWindow = window as Window & { htmlToImage?: ImageExporter };
+const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const filePayload = computed(() => file.value ? { files: [file.value] } : undefined);
 const sharePayload = computed(() => {
     if (!filePayload.value || !navigator.share || !navigator.canShare?.(filePayload.value)) return undefined;
@@ -54,6 +56,7 @@ const sharePayload = computed(() => {
     const caption = { ...filePayload.value, text: copy.value.caption, url: props.shareUrl };
     return navigator.canShare(caption) ? caption : filePayload.value;
 });
+const combinedShare = computed(() => isAppleMobile && Boolean(sharePayload.value));
 
 async function loadExporter(): Promise<ImageExporter> {
     if (exportWindow.htmlToImage) return exportWindow.htmlToImage;
