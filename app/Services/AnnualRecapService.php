@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\View;
 
 class AnnualRecapService
 {
+    public const int VUE_RECAP_YEAR = 2026;
+
     public function __construct(
         private BibleReferenceService $bibleService,
         private ReadingCalendarService $readingCalendar
@@ -22,30 +24,37 @@ class AnnualRecapService
      */
     public function getRecap(User $user, int $year): array
     {
-        $accountNow = $this->readingCalendar->nowFor($user);
+        $accountNow = $year === self::VUE_RECAP_YEAR ? $this->recapNow($user) : $this->readingCalendar->nowFor($user);
+
+        if ($year === self::VUE_RECAP_YEAR && $this->usesTestDate()) {
+            return $this->normalizeRecap($this->calculateRecap($user, $year, $accountNow));
+        }
 
         if ($year >= $accountNow->year) {
             return $this->getLiveRecap($user, $year, $accountNow);
         }
 
+        return $this->getArchivedRecap($user, $year, $accountNow);
+    }
+
+    private function getArchivedRecap(User $user, int $year, CarbonInterface $accountNow): array
+    {
         $existingRecap = AnnualRecap::query()
             ->where('user_id', $user->id)
             ->where('year', $year)
             ->first();
 
-        if ($existingRecap) {
+        if ($existingRecap && ($year !== self::VUE_RECAP_YEAR || isset($existingRecap->snapshot['highlight']))) {
             return $this->normalizeRecap($existingRecap->snapshot ?? []);
         }
 
         $recap = $this->calculateRecap($user, $year, $accountNow);
 
         if (! empty($recap)) {
-            AnnualRecap::create([
-                'user_id' => $user->id,
-                'year' => $year,
-                'snapshot' => $recap,
-                'generated_at' => now(),
-            ]);
+            AnnualRecap::query()->updateOrCreate(
+                ['user_id' => $user->id, 'year' => $year],
+                ['snapshot' => $recap, 'generated_at' => now()],
+            );
         }
 
         return $this->normalizeRecap($recap);
@@ -56,6 +65,11 @@ class AnnualRecapService
      */
     public function invalidateForYears(User $user, int ...$years): void
     {
+        if ($years !== [] && min($years) < self::VUE_RECAP_YEAR
+            && $this->readingCalendar->nowFor($user)->year >= self::VUE_RECAP_YEAR) {
+            $years[] = self::VUE_RECAP_YEAR;
+        }
+
         foreach (array_unique($years) as $year) {
             Cache::forget(self::cacheKeyFor($user, $year));
 
@@ -68,7 +82,31 @@ class AnnualRecapService
 
     public static function cacheKeyFor(User $user, int $year): string
     {
-        return "user_annual_recap_{$user->id}_{$year}";
+        $key = "user_annual_recap_{$user->id}_{$year}";
+
+        return $year === self::VUE_RECAP_YEAR ? "{$key}_dated" : $key;
+    }
+
+    public function recapNow(User $user): CarbonInterface
+    {
+        $now = $this->readingCalendar->nowFor($user);
+        $testDate = config('app.recap_test_date');
+
+        if ($this->usesTestDate() && is_string($testDate)) {
+            return Carbon::createFromFormat('!Y-m-d', $testDate, $now->getTimezone());
+        }
+
+        return $now;
+    }
+
+    public function usesTestDate(): bool
+    {
+        return app()->environment('local', 'staging') && filled(config('app.recap_test_date'));
+    }
+
+    public function isVueRecapAvailable(CarbonInterface $now): bool
+    {
+        return $now->toDateString() >= self::VUE_RECAP_YEAR.'-12-21';
     }
 
     /**
@@ -79,13 +117,13 @@ class AnnualRecapService
         $now = $now?->copy() ?? now();
         $year = $now->year;
         $timezone = $now->getTimezone();
-        $start = Carbon::create($year, 12, 1, 0, 0, 0, $timezone)->startOfDay();
+        $start = Carbon::create($year, 12, $year === self::VUE_RECAP_YEAR ? 21 : 1, 0, 0, 0, $timezone)->startOfDay();
         $yearEnd = Carbon::create($year, 12, 31, 0, 0, 0, $timezone)->endOfDay();
         $windowEnd = $yearEnd->copy()->addWeek();
 
         if (! $now->between($start, $windowEnd)) {
             $previousYear = $year - 1;
-            $previousStart = Carbon::create($previousYear, 12, 1, 0, 0, 0, $timezone)->startOfDay();
+            $previousStart = Carbon::create($previousYear, 12, $previousYear === self::VUE_RECAP_YEAR ? 21 : 1, 0, 0, 0, $timezone)->startOfDay();
             $previousYearEnd = Carbon::create($previousYear, 12, 31, 0, 0, 0, $timezone)->endOfDay();
             $previousWindowEnd = $previousYearEnd->copy()->addWeek();
 
@@ -98,7 +136,7 @@ class AnnualRecapService
         }
 
         $isInWindow = $now->between($start, $windowEnd);
-        $viewExists = View::exists("annual-recap.{$year}.show");
+        $viewExists = $year === self::VUE_RECAP_YEAR || View::exists("annual-recap.{$year}.show");
         $labelEnd = $now->lt($yearEnd) ? $now : $yearEnd;
         $isFinal = $now->gt($yearEnd);
 
@@ -157,18 +195,118 @@ class AnnualRecapService
             return [];
         }
 
-        return [
+        $recap = [
             'year' => $year,
             'total_chapters_read' => $logs->count(),
             'active_days_count' => $logs->pluck('date_read')->unique()->count(),
             'yearly_streak' => $this->calculateYearlyStreak($logs),
             'top_books' => $this->calculateTopBooks($user, $logs),
-            'books_completed_count' => $this->calculateBooksCompleted($user, $year, $effectiveStart, $effectiveEnd),
+            'books_completed_count' => $year === self::VUE_RECAP_YEAR
+                ? $this->calculateDatedBookCompletions($user, $logs, $effectiveStart, $effectiveEnd)
+                : $this->calculateBooksCompleted($user, $year, $effectiveStart, $effectiveEnd),
             'reader_personality' => $this->determineReaderPersonality($logs, $year, $effectiveStart, $effectiveEnd),
             'heatmap_data' => $this->generateHeatmapData($logs),
             'first_reading' => $logs->sortBy('date_read')->first()?->date_read,
             'last_reading' => $logs->sortByDesc('date_read')->first()?->date_read,
         ];
+
+        if ($year === self::VUE_RECAP_YEAR) {
+            $recap['books_read_count'] = $logs
+                ->filter(fn ($log): bool => $this->bibleService->validateChapterNumber(
+                    (int) $log->book_id,
+                    (int) $log->chapter,
+                    $user->includesDeuterocanonicalBooks()
+                ))
+                ->pluck('book_id')->unique()->count();
+            $recap['through_date'] = $effectiveEnd->toDateString();
+            $recap['highlight'] = $this->selectHighlight($recap, $effectiveStart, $effectiveEnd);
+        }
+
+        return $recap;
+    }
+
+    /**
+     * Count whole-book passes on the date each chapter reaches the same occurrence number.
+     * Earlier readings contribute to a pass, but only completion dates in the recap window count.
+     */
+    private function calculateDatedBookCompletions(
+        User $user,
+        Collection $logs,
+        CarbonInterface $start,
+        CarbonInterface $end
+    ): int {
+        $chapterCounts = collect($this->bibleService->listBibleBooks(
+            includeDeuterocanonical: $user->includesDeuterocanonicalBooks()
+        ))->pluck('chapters', 'id')->only($logs->pluck('book_id')->unique()->all());
+        $chapterOccurrences = [];
+        $chaptersReached = [];
+        $completions = 0;
+        $rows = $user->readingLogs()
+            ->whereIn('book_id', $chapterCounts->keys())
+            ->where('date_read', '<=', $end->toDateString())
+            ->orderBy('date_read')
+            ->orderBy('id')
+            ->cursor();
+
+        foreach ($rows as $row) {
+            $book = $row->book_id;
+            $chapter = $row->chapter;
+            if ($chapter < 1 || $chapter > $chapterCounts[$book]) {
+                continue;
+            }
+
+            $pass = ($chapterOccurrences[$book][$chapter] ?? 0) + 1;
+            $chapterOccurrences[$book][$chapter] = $pass;
+            $reached = ($chaptersReached[$book][$pass] ?? 0) + 1;
+            $chaptersReached[$book][$pass] = $reached;
+
+            if ($reached === $chapterCounts[$book] && $row->date_read->toDateString() >= $start->toDateString()) {
+                $completions++;
+            }
+        }
+
+        return $completions;
+    }
+
+    /**
+     * @return array{type: string, count: int, month?: int}
+     */
+    private function selectHighlight(array $recap, CarbonInterface $start, CarbonInterface $end): array
+    {
+        $streak = $recap['yearly_streak']['count'];
+        $completions = $recap['books_completed_count'];
+        $breadth = $recap['books_read_count'];
+        $activeDays = $recap['active_days_count'];
+
+        // Compare unlike achievements by milestone tier, then use a stable tie order.
+        $achievements = ['streak' => $streak, 'book_completions' => $completions, 'books_read' => $breadth];
+        foreach ([[180, 40, 50], [90, 20, 35]] as $tier) {
+            foreach (array_combine(array_keys($achievements), $tier) as $type => $threshold) {
+                if ($achievements[$type] >= $threshold) {
+                    return ['type' => $type, 'count' => $achievements[$type]];
+                }
+            }
+        }
+
+        $monthCounts = collect(array_keys($recap['heatmap_data']))
+            ->countBy(fn (string $date): int => (int) substr($date, 5, 2))
+            ->sortDesc();
+        $availableMonths = $end->month - $start->month + 1;
+
+        $bestMonth = $monthCounts->first();
+        $nextMonth = $monthCounts->values()->get(1, 0);
+
+        return match (true) {
+            $availableMonths >= 6 && $monthCounts->count() === $availableMonths => [
+                'type' => 'reading_every_month', 'count' => $availableMonths,
+            ],
+            $streak >= 14 => ['type' => 'streak', 'count' => $streak],
+            $completions > 0 => ['type' => 'book_completions', 'count' => $completions],
+            $monthCounts->count() >= 2 && $bestMonth >= 5 && $bestMonth >= $nextMonth + 2 && $bestMonth * 4 >= $activeDays => [
+                'type' => 'standout_month', 'count' => $bestMonth, 'month' => $monthCounts->keys()->first(),
+            ],
+            default => ['type' => 'active_days', 'count' => $activeDays],
+        };
     }
 
     private function normalizeRecap(array $recap): array

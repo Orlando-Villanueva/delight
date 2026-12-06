@@ -52,6 +52,9 @@ jobs:
     - name: Install npm dependencies
       run: npm ci
 
+    - name: Run recap frontend tests
+      run: node --test tests/annual-recap.test.ts tests/recap-share-image.test.ts
+
     - name: Build assets with Vite
       run: npm run build
 

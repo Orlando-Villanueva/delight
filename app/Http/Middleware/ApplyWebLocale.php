@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\AnnualRecapService;
 use App\Services\LocaleResolver;
 use Closure;
 use Illuminate\Http\Request;
@@ -14,7 +15,8 @@ class ApplyWebLocale
 
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->is('admin', 'admin/*', 'telescope', 'telescope/*', 'recap', 'recap/*', 'updates', 'updates/*', 'android', 'account-deletion', 'account-deletion/*')) {
+        if (! $request->is('recap/'.AnnualRecapService::VUE_RECAP_YEAR)
+            && $request->is('admin', 'admin/*', 'telescope', 'telescope/*', 'recap', 'recap/*', 'updates', 'updates/*', 'android', 'account-deletion', 'account-deletion/*')) {
             return $next($request);
         }
 

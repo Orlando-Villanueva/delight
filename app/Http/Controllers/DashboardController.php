@@ -57,7 +57,17 @@ class DashboardController extends Controller
             $recordJustBroken,
             $accountNow
         );
-        $recapCard = $this->recapService->getDashboardCardState($accountNow);
+        $recapNow = $this->recapService->recapNow($user);
+        $recapCard = $this->recapService->getDashboardCardState($recapNow);
+        if ($recapCard['show'] && $recapCard['year'] === AnnualRecapService::VUE_RECAP_YEAR) {
+            $yearStart = $recapNow->copy()->setDate($recapCard['year'], 1, 1)->startOfDay();
+            $yearEnd = $yearStart->copy()->endOfYear();
+            $end = $recapNow->lt($yearEnd) ? $recapNow : $yearEnd;
+            $recapCard['show'] = ! $user->recap_2026_dismissed
+                && ! ($recapCard['is_final'] && $user->recap_2026_final_seen)
+                && $user->readingLogs()->dateRange($yearStart, $end)->exists();
+            $recapCard['end_label'] = $end->locale(app()->getLocale())->isoFormat('LL');
+        }
         $calendarData = $this->statisticsService->getMonthlyCalendarData($user);
         $dashboardMilestone = $this->achievementService->getDashboardMilestone($user, $stats['book_progress']);
 
@@ -106,6 +116,7 @@ class DashboardController extends Controller
                 'endLabel' => (string) $recapCard['end_label'],
                 'isFinal' => (bool) $recapCard['is_final'],
                 'url' => route('recap.show', ['year' => $recapCard['year']]),
+                'dismissUrl' => $recapCard['year'] === AnnualRecapService::VUE_RECAP_YEAR ? route('recap.dismiss') : null,
             ],
             'onboarding' => [
                 'show' => $user->needsOnboarding(),

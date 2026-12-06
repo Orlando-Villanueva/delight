@@ -24,6 +24,9 @@ use App\Http\Controllers\SitemapController;
 use App\Http\Middleware\EnsureAdminOrAnalyticsToken;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EstablishReadingTimezone;
+use App\Models\AnnualRecapMetric;
+use App\Services\AnnualRecapService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/language', LanguageController::class)->middleware('guest')->name('language.update');
@@ -39,7 +42,13 @@ if (app()->environment('local') || app()->environment('staging')) {
     });
 }
 
-Route::get('/', function () {
+Route::get('/', function (Request $request) {
+    if ($request->query('utm_source') === 'delight'
+        && $request->query('utm_medium') === 'share'
+        && $request->query('utm_campaign') === 'annual_recap_'.AnnualRecapService::VUE_RECAP_YEAR) {
+        rescue(fn () => AnnualRecapMetric::record(AnnualRecapService::VUE_RECAP_YEAR, 'landing_visit'));
+    }
+
     if (auth()->check()) {
         return redirect()->route('dashboard');
     }
@@ -143,7 +152,9 @@ Route::middleware(['auth', EstablishReadingTimezone::class])->group(function () 
     Route::post('/notifications/{announcement}/read', [NotificationController::class, 'markAsRead'])->name('notifications.markAsRead');
 
     // Annual Recap
-    Route::get('/recap/{year?}', [AnnualRecapController::class, 'show'])->name('recap.show');
+    Route::post('/recap/dismiss', [AnnualRecapController::class, 'dismiss'])->name('recap.dismiss');
+    Route::post('/recap/events', [AnnualRecapController::class, 'track'])->middleware('throttle:60,1')->name('recap.track');
+    Route::get('/recap/{year?}', [AnnualRecapController::class, 'show'])->where('year', '[1-9][0-9]{3}')->name('recap.show');
 
     // Achievements
     Route::get('/achievements', [AchievementsController::class, 'index'])->name('achievements.index');

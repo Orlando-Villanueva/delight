@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Announcement;
 use App\Models\ReadingLog;
 use App\Models\User;
 use App\Services\AchievementService;
@@ -22,7 +21,6 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->createAnnualRecapAnnouncement();
         $this->call(ReleaseAnnouncementsSeeder::class);
 
         $this->call(ReadingPlanSeeder::class);
@@ -78,40 +76,6 @@ class DatabaseSeeder extends Seeder
             'remember_token' => Str::random(10),
             'avatar_url' => null,
         ]);
-    }
-
-    /**
-     * Create the Annual Recap release announcement.
-     */
-    private function createAnnualRecapAnnouncement(): void
-    {
-        $title = 'Your 2025 Annual Recap is here';
-
-        $content = <<<'MD'
-### Your 2025 Annual Recap is ready
-
-Relive your first year with Delight with:
-- Your reader style and top books
-- Total chapters read and active days
-- Best streak and books completed
-- A daily activity heatmap
-
-Your recap will keep updating through December 31, 2025 - keep reading to shape the final story.
-
-[View your recap](/recap/2025)
-
-Thank you for reading with us - here's to 2026!
-MD;
-
-        Announcement::updateOrCreate(
-            ['slug' => 'annual-recap-2025'],
-            [
-                'title' => $title,
-                'content' => $content,
-                'starts_at' => now(),
-                'ends_at' => null,
-            ]
-        );
     }
 
     /**
