@@ -39,13 +39,13 @@
                 </details>
             </section>
 
-            <dl class="grid gap-5 border-y border-[var(--recap-rule)] py-6 sm:grid-cols-3">
+            <dl class="grid grid-cols-2 gap-x-5 gap-y-3 border-y border-[var(--recap-rule)] py-4 sm:grid-cols-3 sm:gap-5 sm:py-6">
                 <div><dt class="text-sm text-[var(--recap-muted)]">{{ copy.chapters }}</dt><dd class="mt-1 text-3xl font-semibold">{{ number(recap.chapters) }}</dd></div>
                 <div><dt class="text-sm text-[var(--recap-muted)]">{{ copy.completions }}</dt><dd class="mt-1 text-3xl font-semibold">{{ number(recap.completions) }}</dd></div>
-                <div>
+                <div class="col-span-full flex flex-wrap items-baseline gap-x-3 gap-y-1 sm:col-span-1 sm:block">
                     <dt class="text-sm text-[var(--recap-muted)]">{{ copy.streak }}</dt>
-                    <dd class="mt-1 text-3xl font-semibold">{{ copy.streakText(number(recap.streak.days), recap.streak.days === 1) }}</dd>
-                    <dd v-if="recap.streak.start" class="mt-1 text-sm text-[var(--recap-muted)]">{{ recapStreakDates(recap.streak, locale) }}</dd>
+                    <dd class="text-3xl font-semibold sm:mt-1">{{ copy.streakText(number(recap.streak.days), recap.streak.days === 1) }}</dd>
+                    <dd v-if="recap.streak.start" class="text-sm text-[var(--recap-muted)] sm:mt-1">{{ recapStreakDates(recap.streak, locale) }}</dd>
                 </div>
             </dl>
 
