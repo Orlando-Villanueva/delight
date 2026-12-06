@@ -12,7 +12,6 @@ export function recapCopy(fr: boolean) {
 
     return {
         title: pick('Your year in the Word', 'Votre année dans la Parole'),
-        shareTitle: pick(['Your year', 'in the Word'], ['Votre année', 'dans la Parole']),
         kicker: pick('Delight reading recap', 'Bilan de lecture Delight'),
         days: pick('Active days', 'Jours actifs'),
         chapters: pick('Chapters logged', 'Chapitres'),

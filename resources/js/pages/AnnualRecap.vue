@@ -52,7 +52,7 @@
             <RecapRankedBooks v-if="recap.books.length" class="max-w-[30rem]" compact :books="recap.books" :heading="copy.books" :locale="locale" chapters="ch." />
 
             <RecapShareDialog v-if="isFinal && showShare" :year="year" :through="through" :is-final="isFinal" :recap="recap"
-                :calendar="calendar" :pattern="pattern" :locale="locale" :logo-url="logoUrl" :share-url="shareUrl"
+                :calendar="calendar" :locale="locale" :logo-url="logoUrl" :share-url="shareUrl"
                 @close="showShare = false" @handoff="track('native_handoff')" @save="track('save_initiated')" />
         </template>
 

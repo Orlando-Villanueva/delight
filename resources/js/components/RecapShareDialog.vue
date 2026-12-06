@@ -29,7 +29,7 @@ import { recapCopy, type recapCalendar, type RecapData } from '@/annual-recap';
 
 const props = defineProps<{
     year: number; through: string; isFinal: boolean; locale: string; logoUrl: string; shareUrl: string;
-    recap: RecapData; calendar: ReturnType<typeof recapCalendar>; pattern: string;
+    recap: RecapData; calendar: ReturnType<typeof recapCalendar>;
 }>();
 const emit = defineEmits<{ close: []; handoff: []; save: [] }>();
 const copy = computed(() => recapCopy(props.locale.startsWith('fr')));
