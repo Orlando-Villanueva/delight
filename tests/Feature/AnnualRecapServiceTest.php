@@ -466,6 +466,12 @@ it('counts tagged landing requests separately from ordinary homepage requests', 
     expect(AnnualRecapMetric::totalsForYear(2026))->toBe(['landing_visit' => 1]);
 });
 
+it('rejects a noncanonical recap year after the preview opens', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 12:00:00', 'UTC'));
+
+    $this->actingAs(User::factory()->create())->get('/recap/02026')->assertNotFound();
+});
+
 it('opens the preview at account-local midnight and hides the invitation only after the finished recap is opened', function () {
     $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'America/Toronto']);
     ReadingLog::factory()->for($user)->createMany([

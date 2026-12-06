@@ -154,7 +154,7 @@ Route::middleware(['auth', EstablishReadingTimezone::class])->group(function () 
     // Annual Recap
     Route::post('/recap/dismiss', [AnnualRecapController::class, 'dismiss'])->name('recap.dismiss');
     Route::post('/recap/events', [AnnualRecapController::class, 'track'])->middleware('throttle:60,1')->name('recap.track');
-    Route::get('/recap/{year?}', [AnnualRecapController::class, 'show'])->name('recap.show');
+    Route::get('/recap/{year?}', [AnnualRecapController::class, 'show'])->where('year', '[1-9][0-9]{3}')->name('recap.show');
 
     // Achievements
     Route::get('/achievements', [AchievementsController::class, 'index'])->name('achievements.index');

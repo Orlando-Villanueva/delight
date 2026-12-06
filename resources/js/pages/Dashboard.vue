@@ -13,7 +13,7 @@
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
                 <a :href="recap.url" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">{{ copy.viewRecap }}</a>
-                <Link v-if="recap.dismissUrl" :href="recap.dismissUrl" method="post" as="button" :aria-label="copy.dismissRecap" class="min-h-11 rounded-lg px-2 text-sm text-gray-600 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-300">{{ copy.dismissRecapShort }}</Link>
+                <Link v-if="recap.dismissUrl" :href="recap.dismissUrl" method="post" as="button" :disabled="dismissingRecap" :aria-label="copy.dismissRecap" @start="startRecapDismissal" @finish="dismissingRecap = false" class="min-h-11 rounded-lg px-2 text-sm text-gray-600 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-300 disabled:opacity-60">{{ copy.dismissRecapShort }}</Link>
             </div>
         </section>
         <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
@@ -72,33 +72,42 @@ const copy = useReaderCopy();
 const locale = computed(() => page.props.reader.locale === 'fr' ? 'fr-CA' : 'en');
 const averageDescriptionId = useId();
 const refreshing = ref(false);
+const dismissingRecap = ref(false);
 const refreshError = ref('');
 const announcement = ref('');
 let controller: AbortController | undefined;
 let mounted = true;
+let recapDismissalVersion = 0;
 
 const stopNavigation = router.on('navigate', event => {
     if (event.detail.type === 'history' && event.detail.page.component === 'Dashboard') void refresh();
 });
 
 async function refresh() {
-    if (refreshing.value) return;
+    if (refreshing.value || dismissingRecap.value) return;
     refreshing.value = true;
     refreshError.value = '';
     controller = new AbortController();
+    const dismissalVersion = recapDismissalVersion;
     try {
         const data = await loadDashboard(page.props.reader.urls.dashboard, controller.signal, undefined, copy.value.dashboardErrors);
         if (!mounted) return;
         router.replace<DashboardProps & ReaderPageProps>({
-            props: current => mounted ? { ...current, ...data } : current,
+            props: current => mounted && dismissalVersion === recapDismissalVersion ? { ...current, ...data } : current,
             preserveState: true, preserveScroll: true,
-            onSuccess: () => { if (mounted) announcement.value = copy.value.dashboardErrors.updated; },
+            onSuccess: () => { if (mounted && dismissalVersion === recapDismissalVersion) announcement.value = copy.value.dashboardErrors.updated; },
         });
     } catch (error) {
-        if (mounted) refreshError.value = error instanceof Error ? error.message : copy.value.dashboardErrors.tryAgain;
+        if (mounted && dismissalVersion === recapDismissalVersion) refreshError.value = error instanceof Error ? error.message : copy.value.dashboardErrors.tryAgain;
     } finally {
         if (mounted) refreshing.value = false;
     }
+}
+
+function startRecapDismissal() {
+    dismissingRecap.value = true;
+    recapDismissalVersion++;
+    controller?.abort();
 }
 
 function reminded() {
