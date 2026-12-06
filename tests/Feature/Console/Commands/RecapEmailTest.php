@@ -153,6 +153,12 @@ it('uses the saved language for both variants and rechecks consent before transp
     $sentEnglish = Mail::sent(AnnouncementEmail::class, fn (AnnouncementEmail $mail) => $mail->hasTo($english->email))->sole();
     expect($sentEnglish->envelope()->subject)->toBe('Your 2026 reading recap is ready');
     expect($sentFrench->envelope()->subject)->toBe('Votre bilan de lecture 2026 est prêt');
+    $teaserPath = 'images/recap-2026-email-teaser.png';
+    expect(public_path($teaserPath))->toBeFile();
+    $sentEnglish->assertSeeInOrderInHtml(['Your 2026 reading recap is ready</h1>', asset($teaserPath), 'Look back on your Bible reading'], false)
+        ->assertDontSeeInText($teaserPath);
+    $sentFrench->assertSeeInOrderInHtml(['Votre bilan de lecture 2026 est prêt</h1>', asset($teaserPath), 'Revenez sur vos lectures'], false)
+        ->assertDontSeeInText($teaserPath);
     $sentFrench->assertSeeInHtml('Voir mon bilan')->assertSeeInHtml(url('/recap/2026'))
         ->assertSeeInHtml('Se désabonner des courriels marketing')->assertSeeInText(url('/recap/2026'));
     expect($sentFrench->headers()->text)->toBe([
