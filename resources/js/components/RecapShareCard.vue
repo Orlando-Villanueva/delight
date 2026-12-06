@@ -20,7 +20,7 @@
             </div>
         </dl>
         <RecapRankedBooks v-if="recap.books.length" class="books" :books="recap.books" :locale="locale" :heading="copy.books" chapters="ch." />
-        <footer><img :src="logoUrl" width="60" height="60" alt="" /><strong>Delight</strong><span>mydelight.app</span></footer>
+        <footer><img :src="logoUrl" width="48" height="48" alt="" /><strong>Delight</strong><span>mydelight.app</span></footer>
     </article>
 </template>
 
@@ -51,35 +51,35 @@ const number = (value: number) => value.toLocaleString(props.locale);
     --recap-bronze: #e5a77d;
     --calendar-gap: 3px;
     --calendar-radius: 0;
-    --calendar-label: 28px;
-    --books-heading: 32px;
-    --books-heading-space: 27px;
-    --books-gap: 23px;
-    --book-size: 45px;
+    --calendar-label: 25px;
+    --books-heading: 27px;
+    --books-heading-space: 15px;
+    --books-gap: 11px;
+    --book-size: 36px;
     --rule: var(--color-gray-700);
     display: flex;
     flex-direction: column;
     width: 1080px;
-    height: 1920px;
-    padding: 112px 64px 154px;
+    height: 1350px;
+    padding: 52px 64px;
     background: var(--color-gray-900);
     color: var(--color-gray-100);
     font: 30px/1.25 system-ui, sans-serif;
 }
-header { padding-bottom: 40px; border-bottom: 1px solid var(--rule); }
-.kicker { color: var(--recap-muted); font-size: 25px; font-weight: 650; text-transform: uppercase; letter-spacing: .13em; }
-h1 { margin: 22px 0 0; max-width: 790px; font-size: 103px; font-weight: 680; line-height: .97; letter-spacing: -.055em; }
+header { padding-bottom: 23px; border-bottom: 1px solid var(--rule); }
+.kicker { color: var(--recap-muted); font-size: 24px; font-weight: 650; text-transform: uppercase; letter-spacing: .13em; }
+h1 { margin: 12px 0 0; font-size: 78px; font-weight: 680; line-height: .97; letter-spacing: -.055em; }
 .through, .pattern { color: var(--recap-muted); }
-header .through { margin-top: 20px; }
-.activity { margin-block: 54px; }
-.days { display: flex; align-items: baseline; gap: 26px; margin: 0 0 34px; font-size: 48px; }
-.days strong { color: var(--color-primary-300); font-size: 155px; font-weight: 700; line-height: .85; letter-spacing: -.045em; }
-.pattern { margin-top: 19px; font-size: 34px; }
-.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 43px 0; border-block: 1px solid var(--rule); }
-dt { color: var(--recap-muted); font-size: 33px; }
-dd { margin: 6px 0 0; font-size: 64px; font-weight: 670; line-height: 1; letter-spacing: -.045em; }
-.totals .through { margin-top: 10px; font-size: 30px; }
-.books { margin-block: 48px 46px; }
-footer { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-top: 33px; border-top: 1px solid var(--rule); font-size: 37px; }
-footer span { margin-inline-start: auto; color: var(--recap-muted); font-size: 33px; }
+header .through { margin-top: 12px; }
+.activity { margin-block: 26px; }
+.days { display: flex; align-items: baseline; gap: 20px; margin: 0 0 20px; font-size: 40px; }
+.days strong { color: var(--color-primary-300); font-size: 108px; font-weight: 700; line-height: .85; letter-spacing: -.045em; }
+.pattern { margin-top: 12px; font-size: 28px; }
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 24px 0; border-block: 1px solid var(--rule); }
+dt { color: var(--recap-muted); font-size: 27px; }
+dd { margin: 6px 0 0; font-size: 52px; font-weight: 670; line-height: 1; letter-spacing: -.045em; }
+.totals .through { margin-top: 8px; font-size: 25px; }
+.books { margin-block: 26px 22px; }
+footer { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-top: 19px; border-top: 1px solid var(--rule); font-size: 31px; }
+footer span { margin-inline-start: auto; color: var(--recap-muted); font-size: 27px; }
 </style>

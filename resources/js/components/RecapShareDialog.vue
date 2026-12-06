@@ -98,7 +98,7 @@ async function prepare() {
         const [exporter] = await Promise.all([loadExporter(), logo?.decode()]);
         if (disposed) return;
 
-        const blob = await exporter.toBlob(card, { width: 1080, height: 1920, pixelRatio: 1, skipFonts: true });
+        const blob = await exporter.toBlob(card, { width: card.offsetWidth, height: card.offsetHeight, pixelRatio: 1, skipFonts: true });
         if (disposed) return;
         if (!blob) throw new Error('Share image unavailable');
 

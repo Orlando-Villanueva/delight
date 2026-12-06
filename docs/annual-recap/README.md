@@ -2,7 +2,7 @@
 
 The 2025 archive uses its original Blade views under `resources/views/annual-recap/2025`.
 The 2026 recap uses the authenticated Inertia reader with `AnnualRecap.vue` and a
-separate 1080 × 1920 export component. `AnnualRecapService::VUE_RECAP_YEAR` identifies
+separate 1080 × 1350 (4:5) feed-friendly export component. `AnnualRecapService::VUE_RECAP_YEAR` identifies
 the Vue recap year for discovery, localization, and event capture.
 
 When adding a recap year:
