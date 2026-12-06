@@ -19,7 +19,7 @@
     @vite(['resources/css/app.css', 'resources/js/reader.ts'])
     @inertiaHead
 </head>
-<body class="bg-[#F5F7FA] dark:bg-gray-900 text-gray-600 min-h-screen font-sans antialiased">
+<body class="bg-[#F5F7FA] dark:bg-gray-900 text-gray-600 min-h-dvh font-sans antialiased">
     @inertia
     <div id="transient-notice-root" class="pointer-events-none fixed inset-x-4 bottom-mobile-nav-safe z-stack-modal flex flex-col items-center gap-3 pb-20 lg:pb-6"></div>
     <noscript><p class="p-6">{{ __('Enable JavaScript to use the reader.') }}</p></noscript>
