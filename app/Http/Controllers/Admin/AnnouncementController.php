@@ -22,13 +22,15 @@ class AnnouncementController extends Controller
 
     public function edit(Announcement $announcement): RedirectResponse
     {
-        abort_unless($announcement->is_draft, 404);
+        abort_unless($announcement->is_draft && ! $announcement->is_recap_email_campaign, 404);
 
         return redirect(AnnouncementResource::getUrl('edit', ['record' => $announcement], panel: 'admin'));
     }
 
     public function preview(Announcement $announcement): View|RedirectResponse
     {
+        abort_if($announcement->is_recap_email_campaign, 404);
+
         if ($announcement->isPublished()) {
             return redirect()->route('announcements.show', ['slug' => $announcement->slug]);
         }

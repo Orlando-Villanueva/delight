@@ -59,6 +59,12 @@ class OperationalFailureReporter
             new AnnouncementEmailUncertainOutcomeException('Announcement email processing recorded uncertain delivery outcomes.'));
     }
 
+    public function reportRecapEmailPreflightFailure(): void
+    {
+        $this->report('recap_email_delivery', 'preflight_failure',
+            new RuntimeException('2026 recap email preflight failed. See the campaign status for the reason.'));
+    }
+
     public function reportOnboardingReminderProcessingFailure(): void
     {
         $this->report(self::ONBOARDING_REMINDER_OPERATION, self::PROCESSING_FAILURE,

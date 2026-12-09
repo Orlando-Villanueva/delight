@@ -5,6 +5,7 @@ use App\Console\Commands\DispatchReadingReminderPushes;
 use App\Console\Commands\ProcessNativeReadingReminderReceipts;
 use App\Console\Commands\SendOnboardingReminders;
 use App\Console\Commands\SendPublishedAnnouncementEmails;
+use App\Services\RecapEmailSchedule;
 use App\Services\SentryCheckInSanitizer;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -48,4 +49,12 @@ $announcementSchedule = Schedule::command(SendPublishedAnnouncementEmails::class
 
 if (config('services.sentry.announcement_cron_enabled') && config('sentry.dsn')) {
     $announcementSchedule->sentryMonitor(SentryCheckInSanitizer::ANNOUNCEMENT_MONITOR_SLUG, updateMonitorConfig: false);
+}
+
+if (now()->lt(RecapEmailSchedule::cutoff())) {
+    $announcementSchedule->after(function (): void {
+        if (app(RecapEmailSchedule::class)->dueCampaign() !== null) {
+            Artisan::call('recap:email-2026', ['action' => 'scheduled']);
+        }
+    });
 }

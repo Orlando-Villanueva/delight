@@ -9,6 +9,30 @@ use Laravel\Telescope\Telescope;
 
 class AutomatedEmailCapacityService
 {
+    private const int ACCOUNT_EMAIL_HEADROOM = 100;
+
+    private const int ROLLING_LIMIT = 200;
+
+    private const string HEADROOM_DEFERRAL = 'Waiting for Brevo email capacity while preserving account-email headroom.';
+
+    private const string ROLLING_LIMIT_DEFERRAL = 'Waiting for the shared 200-email rolling 24-hour allowance.';
+
+    public static function isRoutineDeferral(string $reason): bool
+    {
+        return in_array($reason, [self::HEADROOM_DEFERRAL, self::ROLLING_LIMIT_DEFERRAL], true);
+    }
+
+    public function remainingRollingAllowance(): int
+    {
+        return max(0, self::ROLLING_LIMIT - DB::table('automated_email_reservations')
+            ->where('reserved_at', '>', now()->utc()->subHours(24))->count());
+    }
+
+    public function estimateRemainingFromProviderCredits(int $credits): int
+    {
+        return min($this->remainingRollingAllowance(), max(0, $credits - self::ACCOUNT_EMAIL_HEADROOM));
+    }
+
     public function reserve(string $purpose): ?string
     {
         $mailer = config('mail.default');
@@ -54,15 +78,15 @@ class AutomatedEmailCapacityService
             return 'Brevo returned an unknown or invalid email allowance.';
         }
 
-        if ($credits <= 100) {
-            return 'Waiting for Brevo email capacity while preserving account-email headroom.';
+        if ($credits <= self::ACCOUNT_EMAIL_HEADROOM) {
+            return self::HEADROOM_DEFERRAL;
         }
 
         return DB::transaction(function () use ($purpose): ?string {
             DB::table('automated_email_capacity_guards')->where('id', 1)->lockForUpdate()->firstOrFail();
 
-            if (DB::table('automated_email_reservations')->where('reserved_at', '>', now()->utc()->subHours(24))->count() >= 200) {
-                return 'Waiting for the shared 200-email rolling 24-hour allowance.';
+            if ($this->remainingRollingAllowance() === 0) {
+                return self::ROLLING_LIMIT_DEFERRAL;
             }
 
             DB::table('automated_email_reservations')->insert([
