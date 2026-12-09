@@ -5,7 +5,6 @@ use App\Console\Commands\DispatchReadingReminderPushes;
 use App\Console\Commands\ProcessNativeReadingReminderReceipts;
 use App\Console\Commands\SendOnboardingReminders;
 use App\Console\Commands\SendPublishedAnnouncementEmails;
-use App\Services\RecapEmailCampaign;
 use App\Services\RecapEmailSchedule;
 use App\Services\SentryCheckInSanitizer;
 use Illuminate\Foundation\Inspiring;
@@ -53,11 +52,9 @@ if (config('services.sentry.announcement_cron_enabled') && config('sentry.dsn'))
 }
 
 if (now()->lt(RecapEmailSchedule::cutoff())) {
-    Schedule::command('recap:email-2026 scheduled')
-        ->hourly()
-        ->timezone(RecapEmailCampaign::TIMEZONE)
-        ->when(fn (): bool => app(RecapEmailSchedule::class)->dueCampaign() !== null)
-        ->onOneServer()
-        ->withoutOverlapping(30)
-        ->runInBackground();
+    $announcementSchedule->after(function (): void {
+        if (app(RecapEmailSchedule::class)->dueCampaign() !== null) {
+            Artisan::call('recap:email-2026', ['action' => 'scheduled']);
+        }
+    });
 }

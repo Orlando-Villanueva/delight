@@ -101,6 +101,10 @@ class RecapEmailCampaign
                     throw ValidationException::withMessages(['campaign' => ['The campaign already has a different approved processing mode.']]);
                 }
 
+                if ($campaign->content !== $copy) {
+                    throw ValidationException::withMessages(['reviewed' => ['The reviewed copy differs from the already authorized copy. Reauthorization leaves the saved copy in place.']]);
+                }
+
                 return $campaign;
             }
 

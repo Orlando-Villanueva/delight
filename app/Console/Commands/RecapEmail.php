@@ -99,8 +99,8 @@ class RecapEmail extends Command
         }
 
         $scheduled = (bool) $this->option('scheduled');
-        if ($scheduled && $deadline->gte(RecapEmailSchedule::cutoff())) {
-            throw ValidationException::withMessages(['window' => ['The delivery deadline must precede the scheduler cutoff.']]);
+        if ($scheduled && $deadline->gt(RecapEmailSchedule::cutoff()->subHour())) {
+            throw ValidationException::withMessages(['window' => ['The deadline must allow an hourly reconciliation run before the scheduler cutoff.']]);
         }
 
         if (! $this->option('live-recap-verified')) {

@@ -151,3 +151,36 @@ it('allows initial authorization at the inclusive visibility expiry boundary', f
 
     expect(app(AnnouncementService::class)->authorizeEmail($announcement))->toBeTrue();
 });
+
+it('keeps recap email campaigns out of editorial announcement actions', function (Closure $action) {
+    $this->freezeSecond();
+    $campaign = Announcement::factory()->draft()->create([
+        'is_recap_email_campaign' => true,
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDays(2),
+    ])->refresh();
+    $original = $campaign->getAttributes();
+
+    expect(fn () => $action(app(AnnouncementService::class), $campaign))
+        ->toThrow(ValidationException::class, 'Use the recap email command for this campaign.');
+
+    expect($campaign->fresh()->getAttributes())->toBe($original);
+})->with([
+    'update the draft' => [fn (AnnouncementService $service, Announcement $campaign) => $service->updateDraft($campaign, ['content' => 'Replacement copy'])],
+    'publish the draft' => [fn (AnnouncementService $service, Announcement $campaign) => $service->publishDraft($campaign, now())],
+    'preview authorization' => [fn (AnnouncementService $service, Announcement $campaign) => $service->previewEmailAuthorization($campaign)],
+    'authorize delivery' => [fn (AnnouncementService $service, Announcement $campaign) => $service->authorizeEmail($campaign)],
+]);
+
+it('allows the same actions for an editorial announcement', function () {
+    $draft = Announcement::factory()->draft()->create();
+    $service = app(AnnouncementService::class);
+
+    $service->updateDraft($draft, ['content' => 'Updated editorial copy.']);
+    $service->publishDraft($draft, now());
+    $preview = $service->previewEmailAuthorization($draft);
+
+    expect($draft->fresh()->content)->toBe('Updated editorial copy.')
+        ->and($preview['state'])->toBe('published')
+        ->and($service->authorizeEmail($draft))->toBeTrue();
+});
