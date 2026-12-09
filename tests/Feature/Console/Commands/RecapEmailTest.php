@@ -4,10 +4,15 @@ use App\Mail\AnnouncementEmail;
 use App\Models\AnnouncementEmailDelivery;
 use App\Models\ReadingLog;
 use App\Models\User;
+use App\Services\AnnouncementEmailDeliveryService;
 use App\Services\AnnualRecapService;
+use App\Services\OperationalFailureReporter;
 use App\Services\RecapEmailCampaign;
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -21,7 +26,7 @@ function recapEmailLog(User $user, string $date, array $attributes = []): void
     ReadingLog::factory()->for($user)->create(['date_read' => $date, ...$attributes]);
 }
 
-function authorizeRecapEmail(string $start = '2026-12-22 10:00', string $end = '2026-12-22 18:00'): void
+function authorizeRecapEmail(?string $start = '2026-12-22 10:00', ?string $end = '2026-12-22 18:00', bool $scheduled = false): void
 {
     test()->partialMock(AnnualRecapService::class)->shouldReceive('getDashboardCardState')
         ->andReturn(['year' => 2026, 'show' => true]);
@@ -33,6 +38,7 @@ function authorizeRecapEmail(string $start = '2026-12-22 10:00', string $end = '
         'action' => 'authorize',
         '--from' => $start,
         '--until' => $end,
+        '--scheduled' => $scheduled,
         '--live-recap-verified' => true,
         '--reviewed' => $preview['copy_digest'],
         '--yes' => true,
@@ -319,4 +325,156 @@ it('resumes the same authorized window in a second batch without resubmitting th
     $campaign = app(RecapEmailCampaign::class)->find();
     expect($campaign->emailDeliveries()->where('attempt_count', 1)->whereNotNull('sent_at')->count())->toBe(101);
     expect($campaign->email_broadcast_completed_at)->not->toBeNull();
+});
+
+function recapEmailScheduledEvent(): Event
+{
+    return collect(app(Schedule::class)->events())
+        ->sole(fn (Event $event) => str_contains($event->command ?? '', 'recap:email-2026 scheduled'));
+}
+
+it('schedules only opted-in campaigns and drains multiple batches at the approved start', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-22 09:00', 'America/Toronto'));
+    Mail::fake();
+    $event = recapEmailScheduledEvent();
+    expect($event->filtersPass(app()))->toBeFalse();
+    User::factory()->count(101)->has(ReadingLog::factory()->state(['date_read' => '2026-01-01']))->create();
+    authorizeRecapEmail(start: null, end: null, scheduled: true);
+    $campaign = app(RecapEmailCampaign::class)->find();
+    expect($campaign->ends_at->copy()->setTimezone('America/Toronto')->toIso8601String())->toBe('2026-12-27T10:00:00-05:00');
+    expect($event->filtersPass(app()))->toBeFalse();
+    $this->artisan('recap:email-2026', ['action' => 'scheduled'])->assertSuccessful();
+    Mail::assertNothingSent();
+
+    $this->travel(1)->hour();
+    expect($event->isDue(app()))->toBeTrue();
+    expect($event->filtersPass(app()))->toBeTrue();
+    $lock = Cache::lock(AnnouncementEmailDeliveryService::PROCESSING_LOCK, 1200);
+    expect($lock->get())->toBeTrue();
+    try {
+        $this->artisan('recap:email-2026', ['action' => 'scheduled'])
+            ->expectsOutputToContain('processing_already_running')->assertSuccessful();
+        Mail::assertNothingSent();
+    } finally {
+        $lock->release();
+    }
+
+    $this->artisan('recap:email-2026', ['action' => 'scheduled'])->assertSuccessful();
+
+    Mail::assertSentCount(101);
+    expect($event->filtersPass(app()))->toBeFalse();
+    expect(app(RecapEmailCampaign::class)->find()->email_broadcast_completed_at)->not->toBeNull();
+});
+
+it('leaves manual authorization out of the scheduler', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-22 10:00', 'America/Toronto'));
+    Mail::fake();
+    recapEmailLog(User::factory()->create(), '2026-01-01');
+    authorizeRecapEmail();
+
+    expect(recapEmailScheduledEvent()->filtersPass(app()))->toBeFalse();
+    $this->artisan('recap:email-2026', ['action' => 'scheduled'])->assertSuccessful();
+
+    Mail::assertNothingSent();
+});
+
+it('waits for a later tick when capacity pauses the whole campaign and shows the wait in Admin', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-22 10:00', 'America/Toronto'));
+    Mail::fake();
+    Http::preventStrayRequests();
+    $plan = fn (int $credits): array => ['plan' => [['type' => 'free', 'creditsType' => 'sendLimit', 'credits' => $credits]]];
+    Http::fake(['https://api.brevo.com/v3/account' => Http::sequence()->push($plan(100))->push($plan(300))->push($plan(300))]);
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'smtp-relay.brevo.com', 'services.brevo.capacity_api_key' => 'fake-key', 'mail.admin_address' => 'admin@example.com']);
+    $admin = User::factory()->create(['email' => 'admin@example.com']);
+    $recipient = User::factory()->create();
+    recapEmailLog($recipient, '2026-01-01');
+    recapEmailLog(User::factory()->create(), '2026-01-01');
+    authorizeRecapEmail(scheduled: true);
+
+    $this->artisan('recap:email-2026', ['action' => 'scheduled'])->assertSuccessful();
+    expect(recapEmailScheduledEvent()->filtersPass(app()))->toBeFalse();
+    Mail::assertNothingSent();
+    $this->actingAs($admin)->get('/admin')->assertOk()
+        ->assertSee('Waiting to resume')->assertSee('preserving account-email headroom')
+        ->assertSee('Dec 22, 11:00 am')->assertDontSee($recipient->email);
+    $this->actingAs($recipient)->get('/admin')->assertForbidden();
+
+    $this->travel(1)->hour();
+    expect(recapEmailScheduledEvent()->filtersPass(app()))->toBeTrue();
+    $this->artisan('recap:email-2026', ['action' => 'scheduled'])->assertSuccessful();
+
+    Mail::assertSentCount(2);
+    $this->actingAs($admin)->get('/admin')->assertOk()->assertSee('Processing completed');
+});
+
+it('reconciles at the deadline without sending', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-22 10:00', 'America/Toronto'));
+    Mail::fake();
+    recapEmailLog(User::factory()->create(), '2026-01-01');
+    authorizeRecapEmail(start: null, end: null, scheduled: true);
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-27 10:00', 'America/Toronto'));
+    expect(recapEmailScheduledEvent()->filtersPass(app()))->toBeTrue();
+    $this->artisan('recap:email-2026', ['action' => 'scheduled'])->assertSuccessful();
+
+    expect(AnnouncementEmailDelivery::query()->sole()->skipped_at)->not->toBeNull();
+    Mail::assertNothingSent();
+});
+
+it('removes the recap from the schedule at the cutoff even if reconciliation never ran', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-22 10:00', 'America/Toronto'));
+    Mail::fake();
+    recapEmailLog(User::factory()->create(), '2026-01-01');
+    authorizeRecapEmail(start: null, end: null, scheduled: true);
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-28 10:00', 'America/Toronto'));
+    expect(recapEmailScheduledEvent()->filtersPass(app()))->toBeFalse();
+    // A new scheduler invocation builds a fresh task list.
+    app()->forgetInstance(Schedule::class);
+    Illuminate\Support\Facades\Schedule::clearResolvedInstance(Schedule::class);
+    require base_path('routes/console.php');
+    $commands = collect(app(Schedule::class)->events())->pluck('command')->implode("\n");
+    expect($commands)->not->toContain('recap:email-2026 scheduled')
+        ->toContain('announcements:send-published-emails');
+    $this->artisan('recap:email-2026', ['action' => 'scheduled'])
+        ->expectsOutputToContain('nothing_due')->assertSuccessful();
+
+    expect(AnnouncementEmailDelivery::query()->sole()->skipped_at)->toBeNull();
+    Mail::assertNothingSent();
+});
+
+it('leaves additional deliveries for a later tick after the scheduled run budget elapses', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-22 10:00', 'America/Toronto'));
+    Mail::fake();
+    Http::preventStrayRequests();
+    Http::fake(['https://api.brevo.com/v3/account' => function () {
+        test()->travel(2)->minutes();
+
+        return Http::response(['plan' => [['type' => 'free', 'creditsType' => 'sendLimit', 'credits' => 300]]]);
+    }]);
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'smtp-relay.brevo.com', 'services.brevo.capacity_api_key' => 'fake-key']);
+    recapEmailLog(User::factory()->create(), '2026-01-01');
+    recapEmailLog(User::factory()->create(), '2026-01-01');
+    authorizeRecapEmail(scheduled: true);
+
+    $this->artisan('recap:email-2026', ['action' => 'scheduled'])->assertSuccessful();
+
+    Mail::assertSentCount(1);
+    expect(AnnouncementEmailDelivery::query()->whereNull('sent_at')->sole()->attempt_count)->toBe(0);
+});
+
+it('records a failed scheduled preflight without attempting a delivery', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-22 10:00', 'America/Toronto'));
+    Mail::fake();
+    recapEmailLog(User::factory()->create(), '2026-01-01');
+    authorizeRecapEmail(scheduled: true);
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'smtp-relay.brevo.com', 'services.brevo.capacity_api_key' => null]);
+    $reporter = $this->mock(OperationalFailureReporter::class);
+    $reporter->shouldReceive('reportRecapEmailPreflightFailure')->once();
+
+    $this->artisan('recap:email-2026', ['action' => 'scheduled'])->assertSuccessful();
+
+    expect(AnnouncementEmailDelivery::query()->sole()->attempt_count)->toBe(0);
+    expect(app(RecapEmailCampaign::class)->find()->recap_email_wait_reason)->toBe('Brevo capacity access is not configured.');
+    Mail::assertNothingSent();
 });

@@ -30,7 +30,7 @@ class AnnouncementEmailDeliveryService
 
     private const int RETRY_DELAY_MINUTES = 5;
 
-    private const int STALE_SENDING_MINUTES = 15;
+    public const int STALE_SENDING_MINUTES = 15;
 
     /**
      * @return array{eligible_recipients: int, excluded_recipients: int}
@@ -69,10 +69,12 @@ class AnnouncementEmailDeliveryService
      *     deferred: int,
      *     failed: int,
      *     uncertain: int,
-     *     broadcasts_completed: int
+     *     broadcasts_completed: int,
+     *     examined?: int,
+     *     capacity_reason?: ?string
      * }
      */
-    public function processDueBroadcasts(?Announcement $recapCampaign = null): array
+    public function processDueBroadcasts(?Announcement $recapCampaign = null, ?CarbonInterface $runUntil = null): array
     {
         $summary = [
             'audiences_finalized' => 0,
@@ -100,6 +102,11 @@ class AnnouncementEmailDeliveryService
                 });
         }
 
+        if ($recapCampaign !== null) {
+            $summary['examined'] = 0;
+            $summary['capacity_reason'] = null;
+        }
+
         $deliveries = $this->unclaimed($this->deliveryQuery($recapCampaign))->with(['announcement', 'user']);
 
         if ($recapCampaign?->ends_at?->lte(now())) {
@@ -118,11 +125,21 @@ class AnnouncementEmailDeliveryService
             ->orderBy('id')
             ->limit(self::MAX_DELIVERIES_PER_RUN)
             ->get()
-            ->each(function (AnnouncementEmailDelivery $delivery) use (&$summary, $recapCampaign): bool {
+            ->each(function (AnnouncementEmailDelivery $delivery) use (&$summary, $recapCampaign, $runUntil): bool {
+                if ($runUntil?->lte(now())) {
+                    return false;
+                }
                 $result = $this->processDelivery($delivery);
 
                 if (array_key_exists($result, $summary)) {
                     $summary[$result]++;
+                }
+
+                if ($recapCampaign !== null) {
+                    $summary['examined']++;
+                    if ($result === 'deferred') {
+                        $summary['capacity_reason'] = $delivery->failure_reason;
+                    }
                 }
 
                 return $recapCampaign === null || $result !== 'deferred';
@@ -174,7 +191,13 @@ class AnnouncementEmailDeliveryService
                 'failure_reason' => $deferral,
             ]);
 
-            return $deferred === 1 ? 'deferred' : 'ignored';
+            if ($deferred !== 1) {
+                return 'ignored';
+            }
+
+            $delivery->failure_reason = $deferral;
+
+            return 'deferred';
         }
 
         if ($isRecapCampaign) {

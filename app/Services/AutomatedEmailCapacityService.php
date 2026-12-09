@@ -13,6 +13,15 @@ class AutomatedEmailCapacityService
 
     private const int ROLLING_LIMIT = 200;
 
+    private const string HEADROOM_DEFERRAL = 'Waiting for Brevo email capacity while preserving account-email headroom.';
+
+    private const string ROLLING_LIMIT_DEFERRAL = 'Waiting for the shared 200-email rolling 24-hour allowance.';
+
+    public static function isRoutineDeferral(string $reason): bool
+    {
+        return in_array($reason, [self::HEADROOM_DEFERRAL, self::ROLLING_LIMIT_DEFERRAL], true);
+    }
+
     public function remainingRollingAllowance(): int
     {
         return max(0, self::ROLLING_LIMIT - DB::table('automated_email_reservations')
@@ -70,14 +79,14 @@ class AutomatedEmailCapacityService
         }
 
         if ($credits <= self::ACCOUNT_EMAIL_HEADROOM) {
-            return 'Waiting for Brevo email capacity while preserving account-email headroom.';
+            return self::HEADROOM_DEFERRAL;
         }
 
         return DB::transaction(function () use ($purpose): ?string {
             DB::table('automated_email_capacity_guards')->where('id', 1)->lockForUpdate()->firstOrFail();
 
             if ($this->remainingRollingAllowance() === 0) {
-                return 'Waiting for the shared 200-email rolling 24-hour allowance.';
+                return self::ROLLING_LIMIT_DEFERRAL;
             }
 
             DB::table('automated_email_reservations')->insert([

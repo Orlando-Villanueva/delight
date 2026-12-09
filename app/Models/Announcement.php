@@ -26,6 +26,7 @@ class Announcement extends Model
         'social_image_path',
         'is_draft',
         'is_recap_email_campaign',
+        'recap_email_scheduled',
         'starts_at',
         'ends_at',
         'sent_via_email_at',
@@ -37,6 +38,9 @@ class Announcement extends Model
     protected $casts = [
         'is_draft' => 'boolean',
         'is_recap_email_campaign' => 'boolean',
+        'recap_email_scheduled' => 'boolean',
+        'recap_email_last_run_at' => 'datetime',
+        'recap_email_resume_at' => 'datetime',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'sent_via_email_at' => 'datetime',

@@ -4,25 +4,26 @@ namespace App\Console\Commands;
 
 use App\Console\CommandOutput;
 use App\Models\Announcement;
-use App\Services\AnnouncementDeliveryStatusService;
 use App\Services\AnnouncementEmailDeliveryService;
 use App\Services\AnnualRecapService;
 use App\Services\AutomatedEmailCapacityService;
 use App\Services\OperationalFailureReporter;
 use App\Services\RecapEmailCampaign;
+use App\Services\RecapEmailSchedule;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class RecapEmail extends Command
 {
-    private const string TIMEZONE = 'America/Toronto';
+    private const int RUN_BUDGET_SECONDS = 120;
 
     protected $signature = 'recap:email-2026
-        {action=preview : preview, authorize, process, or status}
+        {action=preview : preview, authorize, process, scheduled, or status}
+        {--scheduled : Use unattended processing and the planned Toronto window by default}
         {--credits= : Recently observed remaining Brevo credits for the preview}
         {--from= : Approved Toronto delivery start, as YYYY-MM-DD HH:MM}
         {--live-recap-verified : Confirm the live 2026 recap was verified in English and French}
@@ -31,12 +32,12 @@ class RecapEmail extends Command
         {--yes : Confirm authorization or one processing run}
         {--json : Return machine-readable JSON}';
 
-    protected $description = 'Review or manually process the bilingual 2026 recap email campaign';
+    protected $description = 'Review or process the bilingual 2026 recap email campaign';
 
     public function handle(
         RecapEmailCampaign $campaign,
         AnnouncementEmailDeliveryService $delivery,
-        AnnouncementDeliveryStatusService $status,
+        RecapEmailSchedule $schedule,
         AutomatedEmailCapacityService $capacity,
         AnnualRecapService $recap,
         CommandOutput $output,
@@ -46,8 +47,9 @@ class RecapEmail extends Command
                 'preview' => $this->preview($campaign, $capacity, $recap),
                 'authorize' => $this->authorize($campaign, $recap),
                 'process' => $this->process($campaign, $delivery, $recap),
-                'status' => $this->status($campaign, $status),
-                default => throw ValidationException::withMessages(['action' => ['Choose preview, authorize, process, or status.']]),
+                'scheduled' => $this->process($campaign, $delivery, $recap, $schedule),
+                'status' => $this->status($schedule),
+                default => throw ValidationException::withMessages(['action' => ['Choose preview, authorize, process, scheduled, or status.']]),
             };
         } catch (ValidationException $exception) {
             return $output->renderFailure($this, $exception->errors());
@@ -76,13 +78,13 @@ class RecapEmail extends Command
             'proposed_start' => $this->windowTime('from')?->toIso8601String(),
             'proposed_deadline' => $deadline?->toIso8601String(),
             'batch_limit' => AnnouncementEmailDeliveryService::MAX_DELIVERIES_PER_RUN,
-            'minimum_processing_runs' => (int) ceil($summary['eligible_total'] / AnnouncementEmailDeliveryService::MAX_DELIVERIES_PER_RUN),
+            'minimum_batches' => (int) ceil($summary['eligible_total'] / AnnouncementEmailDeliveryService::MAX_DELIVERIES_PER_RUN),
             'remaining_shared_rolling_allowance' => $capacity->remainingRollingAllowance(),
             'estimated_immediate_capacity' => $remaining,
             'fits_observed_capacity' => $remaining === null ? null : $summary['eligible_total'] <= $remaining,
             'estimated_overflow' => $remaining === null ? null : max(0, $summary['eligible_total'] - $remaining),
             'capacity_note' => 'Estimate uses supplied credits. Other mail and retries compete for capacity. No future reset is assumed.',
-            'overflow_note' => 'Deferred recipients remain pending for a later manual run within the approved window. The next run after the deadline records unsent recipients as skipped.',
+            'overflow_note' => 'Deferred recipients remain pending for a later run within the approved window. The next run after the deadline records unsent recipients as skipped.',
         ];
     }
 
@@ -96,6 +98,11 @@ class RecapEmail extends Command
             throw ValidationException::withMessages(['window' => ['Supply an approved start and a future deadline later than the start.']]);
         }
 
+        $scheduled = (bool) $this->option('scheduled');
+        if ($scheduled && $deadline->gte(RecapEmailSchedule::cutoff())) {
+            throw ValidationException::withMessages(['window' => ['The delivery deadline must precede the scheduler cutoff.']]);
+        }
+
         if (! $this->option('live-recap-verified')) {
             throw ValidationException::withMessages(['recap' => ['Verify the live 2026 recap in English and French before confirming with --live-recap-verified.']]);
         }
@@ -106,41 +113,39 @@ class RecapEmail extends Command
             $start->setTimezone(config('app.timezone')),
             $deadline->setTimezone(config('app.timezone')),
             (string) $this->option('reviewed'),
+            $scheduled,
         );
 
         return [
             'result' => $record->wasRecentlyCreated ? 'authorized' : 'already_authorized',
             'audience_cutoff' => $record->email_broadcast_authorized_at->toIso8601String(),
-            'window_start' => $record->starts_at->copy()->setTimezone(self::TIMEZONE)->toIso8601String(),
-            'deadline' => $record->ends_at->copy()->setTimezone(self::TIMEZONE)->toIso8601String(),
+            'window_start' => $record->starts_at->copy()->setTimezone(RecapEmailCampaign::TIMEZONE)->toIso8601String(),
+            'deadline' => $record->ends_at->copy()->setTimezone(RecapEmailCampaign::TIMEZONE)->toIso8601String(),
             'recipients' => $record->emailDeliveries()->count(),
+            'scheduled_processing' => $record->recap_email_scheduled,
         ];
     }
 
-    private function status(RecapEmailCampaign $campaign, AnnouncementDeliveryStatusService $status): array
+    private function status(RecapEmailSchedule $schedule): array
     {
-        $record = $this->requireCampaign($campaign);
-
-        return [
-            'result' => 'status',
-            'audience_cutoff' => $record->email_broadcast_authorized_at->toIso8601String(),
-            'window_start' => $record->starts_at->copy()->setTimezone(self::TIMEZONE)->toIso8601String(),
-            'deadline' => $record->ends_at->copy()->setTimezone(self::TIMEZONE)->toIso8601String(),
-            ...Arr::except($status->summarize($record), 'active'),
-        ];
-    }
-
-    private function process(RecapEmailCampaign $campaign, AnnouncementEmailDeliveryService $delivery, AnnualRecapService $recap): array
-    {
-        $this->requireConfirmation('Confirm one recap campaign processing run with --yes.');
-        $record = $this->requireCampaign($campaign);
-
-        if ($record->starts_at?->lte(now()) !== true || $record->ends_at === null) {
-            throw ValidationException::withMessages(['window' => ['The approved recap email delivery window has not opened.']]);
+        $status = $schedule->status();
+        if ($status === null) {
+            throw ValidationException::withMessages(['campaign' => ['Authorize the recap campaign first.']]);
         }
 
-        if ($record->ends_at->isFuture()) {
-            $this->requireRecap($recap);
+        unset($status['active']);
+
+        return ['result' => 'status', ...$status];
+    }
+
+    private function process(
+        RecapEmailCampaign $campaign,
+        AnnouncementEmailDeliveryService $delivery,
+        AnnualRecapService $recap,
+        ?RecapEmailSchedule $schedule = null,
+    ): array {
+        if ($schedule === null) {
+            $this->requireConfirmation('Confirm one recap campaign processing run with --yes.');
         }
 
         $lock = Cache::lock(AnnouncementEmailDeliveryService::PROCESSING_LOCK, 1200);
@@ -149,20 +154,64 @@ class RecapEmail extends Command
         }
 
         try {
-            $summary = $delivery->processDueBroadcasts($record);
-
-            if ($summary['failed'] > 0) {
-                app(OperationalFailureReporter::class)->reportAnnouncementEmailTerminalFailure();
+            $record = $schedule === null ? $this->requireCampaign($campaign) : $schedule->dueCampaign();
+            if ($record === null) {
+                return ['result' => 'nothing_due'];
             }
 
-            if ($summary['uncertain'] > 0) {
+            if ($record->starts_at?->lte(now()) !== true || $record->ends_at === null) {
+                throw ValidationException::withMessages(['window' => ['The approved recap email delivery window has not opened.']]);
+            }
+
+            $record->forceFill(['recap_email_last_run_at' => now()])->save();
+            if ($record->ends_at->isFuture() && ! $this->recapRegistered($recap)) {
+                $reason = 'This release must register the 2026 recap before processing email.';
+                $this->recordWait($record, $reason);
+                Log::warning('2026 recap email preflight failed.', ['reason' => $reason]);
+                app(OperationalFailureReporter::class)->reportRecapEmailPreflightFailure();
+                throw ValidationException::withMessages(['recap' => [$reason]]);
+            }
+
+            $runUntil = $schedule === null ? null : now()->addSeconds(self::RUN_BUDGET_SECONDS);
+            $totals = [];
+            do {
+                $batch = $delivery->processDueBroadcasts($record, $runUntil);
+                $reason = $batch['capacity_reason'];
+                $examined = $batch['examined'];
+                unset($batch['capacity_reason'], $batch['examined']);
+
+                foreach ($batch as $key => $count) {
+                    $totals[$key] = ($totals[$key] ?? 0) + $count;
+                }
+            } while ($runUntil?->isFuture() && $reason === null
+                && $batch['broadcasts_completed'] === 0 && $examined === AnnouncementEmailDeliveryService::MAX_DELIVERIES_PER_RUN);
+
+            if ($reason !== null && ! AutomatedEmailCapacityService::isRoutineDeferral($reason)) {
+                app(OperationalFailureReporter::class)->reportRecapEmailPreflightFailure();
+            }
+            $this->recordWait($record, $reason ?? ($totals['retryable'] > 0 && $totals['broadcasts_completed'] === 0
+                ? 'Waiting for retryable deliveries.' : null), capacityPause: $reason !== null);
+            if ($totals['failed'] > 0) {
+                app(OperationalFailureReporter::class)->reportAnnouncementEmailTerminalFailure();
+            }
+            if ($totals['uncertain'] > 0) {
                 app(OperationalFailureReporter::class)->reportAnnouncementEmailUncertainOutcome();
             }
 
-            return ['result' => 'processed', ...$summary];
+            Log::info('2026 recap email run finished.', ['mode' => $schedule === null ? 'manual' : 'scheduled', ...$totals, 'capacity_reason' => $reason]);
+
+            return ['result' => 'processed', ...$totals];
         } finally {
             $lock->release();
         }
+    }
+
+    private function recordWait(Announcement $record, ?string $reason, bool $capacityPause = true): void
+    {
+        $record->forceFill([
+            'recap_email_wait_reason' => $reason,
+            'recap_email_resume_at' => $reason !== null && $capacityPause ? now()->addHour()->startOfHour() : null,
+        ])->save();
     }
 
     private function requireConfirmation(string $message): void
@@ -194,12 +243,16 @@ class RecapEmail extends Command
     private function windowTime(string $option): ?CarbonImmutable
     {
         $input = $this->option($option);
+        if ($input === null && $this->option('scheduled')) {
+            $input = $option === 'from' ? RecapEmailSchedule::PLANNED_START : RecapEmailSchedule::PLANNED_DEADLINE;
+        }
+
         if ($input === null) {
             return null;
         }
 
         if (CarbonImmutable::canBeCreatedFromFormat($input, 'Y-m-d H:i')) {
-            $date = CarbonImmutable::createFromFormat('!Y-m-d H:i', $input, self::TIMEZONE);
+            $date = CarbonImmutable::createFromFormat('!Y-m-d H:i', $input, RecapEmailCampaign::TIMEZONE);
             if ($date && $date->format('Y-m-d H:i') === $input) {
                 return $date;
             }

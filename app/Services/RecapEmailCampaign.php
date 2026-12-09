@@ -14,6 +14,8 @@ class RecapEmailCampaign
 {
     public const int YEAR = 2026;
 
+    public const string TIMEZONE = 'America/Toronto';
+
     private const string SLUG = '2026-recap-email-campaign';
 
     private const array COPY = [
@@ -66,7 +68,7 @@ class RecapEmailCampaign
         ];
     }
 
-    public function authorize(CarbonInterface $cutoff, CarbonInterface $start, CarbonInterface $deadline, string $reviewedDigest): Announcement
+    public function authorize(CarbonInterface $cutoff, CarbonInterface $start, CarbonInterface $deadline, string $reviewedDigest, bool $scheduled = false): Announcement
     {
         $copy = $this->encodedCopy();
 
@@ -74,12 +76,13 @@ class RecapEmailCampaign
             throw ValidationException::withMessages(['reviewed' => ['Supply the copy digest from the reviewed preview.']]);
         }
 
-        return DB::transaction(function () use ($cutoff, $start, $deadline, $copy): Announcement {
+        return DB::transaction(function () use ($cutoff, $start, $deadline, $copy, $scheduled): Announcement {
             $campaign = Announcement::query()->firstOrCreate(['slug' => self::SLUG], [
                 'title' => self::COPY['en']['subject'],
                 'content' => $copy,
                 'is_draft' => true,
                 'is_recap_email_campaign' => true,
+                'recap_email_scheduled' => $scheduled,
                 'starts_at' => $start,
                 'ends_at' => $deadline,
                 'email_broadcast_authorized_at' => $cutoff,
@@ -92,6 +95,10 @@ class RecapEmailCampaign
 
                 if (! $campaign->starts_at?->equalTo($start) || ! $campaign->ends_at?->equalTo($deadline)) {
                     throw ValidationException::withMessages(['window' => ['The campaign already has a different approved delivery window.']]);
+                }
+
+                if ((bool) $campaign->recap_email_scheduled !== $scheduled) {
+                    throw ValidationException::withMessages(['campaign' => ['The campaign already has a different approved processing mode.']]);
                 }
 
                 return $campaign;
