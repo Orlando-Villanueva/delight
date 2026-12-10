@@ -5,6 +5,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 const REGISTRATION_PROTECTION_TEST_EMAIL = 'new-reader@example.test';
+const REGISTRATION_PROTECTION_WIDGET_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
 
 function configureRegistrationTurnstile(): void
 {
@@ -32,7 +33,7 @@ it('renders the signup widget with the public key only when enabled', function (
 
     $this->get(route('register'))
         ->assertOk()
-        ->assertSee('https://challenges.cloudflare.com/turnstile/v0/api.js')
+        ->assertSee(REGISTRATION_PROTECTION_WIDGET_SCRIPT)
         ->assertSee('data-sitekey="test-site-key"', false)
         ->assertDontSee('test-secret-key');
 
@@ -40,7 +41,7 @@ it('renders the signup widget with the public key only when enabled', function (
 
     $this->get(route('register'))
         ->assertOk()
-        ->assertDontSee('https://challenges.cloudflare.com/turnstile/v0/api.js');
+        ->assertDontSee(REGISTRATION_PROTECTION_WIDGET_SCRIPT);
 });
 
 it('does not create an account without a signup security token', function (): void {
@@ -105,7 +106,7 @@ it('blocks signup when verification is enabled but a key is missing', function (
         ->assertOk()
         ->assertSee('<output', false)
         ->assertSee('The email signup security check is temporarily unavailable.')
-        ->assertDontSee('https://challenges.cloudflare.com/turnstile/v0/api.js');
+        ->assertDontSee(REGISTRATION_PROTECTION_WIDGET_SCRIPT);
 
     $this->postJson(route('register.store'), registrationProtectionPayload([
         'cf-turnstile-response' => 'one-time-proof',
