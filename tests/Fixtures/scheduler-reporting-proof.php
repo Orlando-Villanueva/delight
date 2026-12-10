@@ -7,6 +7,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event as EventFacade;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -114,10 +115,11 @@ $scheduled->onFailure(function () use ($directory): void {
     }
 });
 EventFacade::listen(ScheduledBackgroundTaskFinished::class, function ($event) use ($directory): void {
-    file_put_contents($directory.'/completed.json', json_encode([
+    // Publish the marker only after its JSON is fully written.
+    File::replace($directory.'/completed.json', json_encode([
         'exit_code' => $event->task->exitCode,
         'mutex_exists' => $event->task->mutex->exists($event->task),
-    ], JSON_THROW_ON_ERROR), LOCK_EX);
+    ], JSON_THROW_ON_ERROR), 0600);
 });
 
 $input = new ArgvInput;
