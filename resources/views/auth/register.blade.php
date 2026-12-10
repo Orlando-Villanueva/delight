@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@inject('registrationProtection', 'App\Services\RegistrationProtectionService')
+
 @section('content')
     <div
         class="min-h-screen bg-gradient-to-br from-[#F5F7FA] to-white dark:from-gray-900 dark:to-gray-800 flex items-center justify-center px-4 sm:px-6 lg:px-8 py-8">
@@ -131,9 +133,19 @@
                             @endif
                         </div>
 
+                        @if ($registrationProtection->turnstileEnabled())
+                            @if ($registrationProtection->turnstileConfigured())
+                                <x-registration-check />
+                            @else
+                                <output class="block text-sm text-gray-600 dark:text-gray-300">
+                                    {{ __('The email signup security check is temporarily unavailable. Try again later or continue with Google.') }}
+                                </output>
+                            @endif
+                        @endif
+
                         <!-- Submit Button -->
-                        <button type="submit"
-                            class="w-full bg-primary-500 text-white py-3 px-4 rounded-lg font-semibold hover:bg-primary-600 hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all duration-200">
+                        <button type="submit" @disabled($registrationProtection->turnstileEnabled() && ! $registrationProtection->turnstileConfigured())
+                            class="w-full bg-primary-500 text-white py-3 px-4 rounded-lg font-semibold hover:bg-primary-600 hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100">
                             {{ __("Create Account") }}
                         </button>
                     </form>

@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Models\User;
 use App\Services\LocaleResolver;
+use App\Services\RegistrationProtectionService;
 use Closure;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -14,6 +15,8 @@ class CreateNewUser implements CreatesNewUsers
 {
     use PasswordValidationRules;
 
+    public function __construct(private RegistrationProtectionService $protection) {}
+
     /**
      * Validate and create a newly registered user.
      *
@@ -21,7 +24,11 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
-        $input['email'] = Str::lower($input['email'] ?? '');
+        $this->protection->throttle(request()->ip());
+
+        if (is_string($input['email'] ?? null)) {
+            $input['email'] = Str::lower($input['email']);
+        }
 
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
@@ -38,6 +45,8 @@ class CreateNewUser implements CreatesNewUsers
             ],
             'password' => $this->passwordRules(),
         ])->validate();
+
+        $this->protection->verifyTurnstile($input['cf-turnstile-response'] ?? null);
 
         return User::create([
             'name' => $input['name'],
