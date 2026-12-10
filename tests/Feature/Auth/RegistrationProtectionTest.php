@@ -4,6 +4,8 @@ use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
+const REGISTRATION_PROTECTION_TEST_EMAIL = 'new-reader@example.test';
+
 function configureRegistrationTurnstile(): void
 {
     config([
@@ -18,7 +20,7 @@ function registrationProtectionPayload(array $overrides = []): array
 {
     return array_replace([
         'name' => 'New Reader',
-        'email' => 'new-reader@example.test',
+        'email' => REGISTRATION_PROTECTION_TEST_EMAIL,
         'password' => 'ValidPass123!',
         'password_confirmation' => 'ValidPass123!',
     ], $overrides);
@@ -51,7 +53,7 @@ it('does not create an account without a signup security token', function (): vo
         ->assertJsonPath('errors.cf-turnstile-response.0', 'Please complete the signup security check and try again. If it does not load, refresh the page or continue with Google.');
 
     Http::assertNothingSent();
-    $this->assertDatabaseMissing('users', ['email' => 'new-reader@example.test']);
+    $this->assertDatabaseMissing('users', ['email' => REGISTRATION_PROTECTION_TEST_EMAIL]);
 });
 
 it('creates and signs in a user after Cloudflare verifies the registration token', function (): void {
@@ -68,7 +70,7 @@ it('creates and signs in a user after Cloudflare verifies the registration token
         'cf-turnstile-response' => 'one-time-proof',
     ]))->assertCreated();
 
-    $this->assertAuthenticatedAs(User::whereEmail('new-reader@example.test')->firstOrFail());
+    $this->assertAuthenticatedAs(User::whereEmail(REGISTRATION_PROTECTION_TEST_EMAIL)->firstOrFail());
     Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
         && $request->url() === 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
         && $request['secret'] === 'test-secret-key'
@@ -87,7 +89,7 @@ it('leaves the database unchanged when the signup verification is not accepted',
     ]))->assertUnprocessable()->assertJsonValidationErrors(['cf-turnstile-response']);
 
     $this->assertGuest();
-    $this->assertDatabaseMissing('users', ['email' => 'new-reader@example.test']);
+    $this->assertDatabaseMissing('users', ['email' => REGISTRATION_PROTECTION_TEST_EMAIL]);
 })->with([
     'expired or already used token' => [['success' => false, 'error-codes' => ['timeout-or-duplicate']]],
     'wrong hostname' => [['success' => true, 'action' => 'register', 'hostname' => 'other.example.test']],
@@ -99,13 +101,19 @@ it('blocks signup when verification is enabled but a key is missing', function (
     config(['services.turnstile.secret_key' => null]);
     Http::preventStrayRequests();
 
+    $this->withoutVite()->get(route('register'))
+        ->assertOk()
+        ->assertSee('<output', false)
+        ->assertSee('The email signup security check is temporarily unavailable.')
+        ->assertDontSee('https://challenges.cloudflare.com/turnstile/v0/api.js');
+
     $this->postJson(route('register.store'), registrationProtectionPayload([
         'cf-turnstile-response' => 'one-time-proof',
     ]))->assertUnprocessable()
         ->assertJsonPath('errors.cf-turnstile-response.0', 'The email signup security check is temporarily unavailable. Try again later or continue with Google.');
 
     Http::assertNothingSent();
-    $this->assertDatabaseMissing('users', ['email' => 'new-reader@example.test']);
+    $this->assertDatabaseMissing('users', ['email' => REGISTRATION_PROTECTION_TEST_EMAIL]);
 });
 
 it('blocks signup when Cloudflare cannot be reached', function (): void {
@@ -119,7 +127,7 @@ it('blocks signup when Cloudflare cannot be reached', function (): void {
     ]))->assertUnprocessable()
         ->assertJsonPath('errors.cf-turnstile-response.0', 'The email signup security check is temporarily unavailable. Try again later or continue with Google.');
 
-    $this->assertDatabaseMissing('users', ['email' => 'new-reader@example.test']);
+    $this->assertDatabaseMissing('users', ['email' => REGISTRATION_PROTECTION_TEST_EMAIL]);
 });
 
 it('does not flash rejected Turnstile tokens back to the browser', function (): void {
@@ -136,7 +144,8 @@ it('does not flash rejected Turnstile tokens back to the browser', function (): 
         ->assertSessionMissing('_old_input.cf-turnstile-response');
 });
 
-it('rate limits repeated signup attempts from one IP before calling Cloudflare again', function (): void {
+it('rate limits repeated signup attempts from one IP for ten minutes', function (): void {
+    $this->freezeSecond();
     configureRegistrationTurnstile();
     Http::preventStrayRequests()->fake([
         'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => false]),
@@ -153,7 +162,7 @@ it('rate limits repeated signup attempts from one IP before calling Cloudflare a
 
     $this->postJson(route('register.store'), $payload)
         ->assertTooManyRequests()
-        ->assertHeader('Retry-After');
+        ->assertHeader('Retry-After', '600');
 
     Http::assertSentCount(5);
 
@@ -162,5 +171,20 @@ it('rate limits repeated signup attempts from one IP before calling Cloudflare a
         ->assertUnprocessable();
 
     Http::assertSentCount(6);
-    $this->assertDatabaseMissing('users', ['email' => 'new-reader@example.test']);
+
+    $this->travel(599)->seconds();
+    $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.55'])
+        ->postJson(route('register.store'), $payload)
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After', '1');
+
+    Http::assertSentCount(6);
+
+    $this->travel(1)->seconds();
+    $this->postJson(route('register.store'), $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['cf-turnstile-response']);
+
+    Http::assertSentCount(7);
+    $this->assertDatabaseMissing('users', ['email' => REGISTRATION_PROTECTION_TEST_EMAIL]);
 });

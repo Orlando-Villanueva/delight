@@ -137,9 +137,9 @@
                             @if ($registrationProtection->turnstileConfigured())
                                 <x-registration-check />
                             @else
-                                <p role="status" class="text-sm text-gray-600 dark:text-gray-300">
+                                <output class="block text-sm text-gray-600 dark:text-gray-300">
                                     {{ __('The email signup security check is temporarily unavailable. Try again later or continue with Google.') }}
-                                </p>
+                                </output>
                             @endif
                         @endif
 
