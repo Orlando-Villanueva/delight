@@ -51,9 +51,14 @@ it('calculates streaks with duplicate days', function () {
     $user = User::factory()->create();
     $year = 2025;
 
-    foreach (['2025-02-01', '2025-02-01', '2025-02-02', '2025-02-03'] as $date) {
+    foreach (['2025-02-01', '2025-02-01', '2025-02-02', '2025-02-03'] as $index => $date) {
+        $chapter = $index + 1;
+
         ReadingLog::factory()->create([
             'user_id' => $user->id,
+            'book_id' => 1,
+            'chapter' => $chapter,
+            'passage_text' => "Genesis {$chapter}",
             'date_read' => $date,
         ]);
     }
