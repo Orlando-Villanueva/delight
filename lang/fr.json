@@ -458,5 +458,9 @@
     "Dashboard view on mobile": "Tableau de bord sur mobile",
     "Dashboard view on desktop": "Tableau de bord sur ordinateur",
     "Example reading calendar showing recorded reading days and monthly chapter totals.": "Exemple de calendrier de lecture montrant les jours de lecture et le total mensuel des chapitres.",
-    "Sample reading calendar with demonstration data.": "Exemple de calendrier de lecture avec des données de démonstration."
+    "Sample reading calendar with demonstration data.": "Exemple de calendrier de lecture avec des données de démonstration.",
+    "Too many signup attempts. Please wait and try again.": "Trop de tentatives d’inscription. Veuillez attendre avant de réessayer.",
+    "Please complete the signup security check and try again. If it does not load, refresh the page or continue with Google.": "Veuillez terminer la vérification de sécurité et réessayer. Si elle ne s’affiche pas, rechargez la page ou continuez avec Google.",
+    "The email signup security check is temporarily unavailable. Try again later or continue with Google.": "La vérification de sécurité pour l’inscription par courriel est temporairement indisponible. Réessayez plus tard ou continuez avec Google.",
+    "Enable JavaScript to complete the signup security check, or continue with Google.": "Activez JavaScript pour terminer la vérification de sécurité ou continuez avec Google."
 }
