@@ -2,7 +2,7 @@
     <div class="mx-auto max-w-3xl space-y-5 text-gray-900 dark:text-white">
         <Head :title="readerCopy.externalReading" />
         <header>
-            <Link :href="reader.urls.dashboard" class="inline-flex min-h-11 items-center text-sm text-primary-700 hover:underline dark:text-primary-300">← {{ copy.cancel }}</Link>
+            <Link :href="reader.urls.dashboard" class="inline-flex min-h-11 items-center text-sm text-primary-700 hover:underline dark:text-primary-300"><span aria-hidden="true" class="mr-1">←</span>{{ returnToWelcome ? copy.welcome : copy.cancel }}</Link>
             <h1 ref="title" tabindex="-1" class="text-2xl font-bold outline-none">{{ reviewing ? copy.confirm : readerCopy.externalReading }}</h1>
             <p class="mt-2 leading-6 text-gray-600 dark:text-gray-300">{{ copy.help }}</p>
         </header>
@@ -10,6 +10,13 @@
             <form class="rounded-xl border border-primary-200 bg-primary-50 p-4 sm:p-5 dark:border-primary-800 dark:bg-primary-900/20" @submit.prevent="apply">
                 <h2 id="shortcut" class="font-semibold">{{ copy.shortcut }}</h2>
                 <p id="effect" class="my-2 text-sm leading-6">{{ copy.effect(bookCount) }}</p>
+                <div v-if="returnToWelcome" class="mb-2 text-sm">
+                    <label class="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
+                        <input v-model="confirmed" type="checkbox" required class="size-5 shrink-0 rounded accent-primary-600" />
+                        {{ copy.confirmBooks(bookCount, reader.includeDeuterocanonical) }}
+                    </label>
+                    <Link :href="reader.urls.settings" class="inline-flex min-h-11 items-center text-primary-700 underline underline-offset-4 dark:text-primary-300">{{ copy.changeBooks }}</Link>
+                </div>
                 <fieldset aria-labelledby="shortcut" aria-describedby="effect" class="mb-3 grid grid-cols-4 gap-2 sm:hidden">
                     <label v-for="option in options" :key="option" class="cursor-pointer">
                         <input v-model="choice" type="radio" name="bible-total" :value="option" class="peer sr-only" @change="applied = false" />
@@ -56,6 +63,7 @@
         <footer class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-800">
             <p v-if="error" role="alert" class="mb-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
             <div class="flex flex-wrap justify-end gap-2">
+                <Link v-if="returnToWelcome && !reviewing" :href="reader.urls.dashboard" class="mr-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
                 <button v-if="reviewing" :disabled="saving" class="min-h-11 px-3 underline" @click="changeStep(false)">{{ copy.edit }}</button>
                 <button :disabled="saving" class="min-h-11 rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50" @click="reviewing ? save() : prepare()">{{ reviewing ? copy.save : copy.review }}</button>
             </div>
@@ -70,7 +78,7 @@ import { externalCopy, parseChapters, type Section } from '@/external-reading';
 import { useReaderCopy } from '@/reader-copy';
 import type { ReaderPageProps } from '@/reader-types';
 
-const { sections, revision, maxTotal } = defineProps<{ sections: Record<string, Section>; revision: string; maxTotal: number }>();
+const { sections, revision, maxTotal, returnToWelcome } = defineProps<{ returnToWelcome: boolean; sections: Record<string, Section>; revision: string; maxTotal: number }>();
 const reader = usePage<ReaderPageProps>().props.reader;
 const readerCopy = useReaderCopy();
 const copy = externalCopy[reader.locale === 'fr' ? 'fr' : 'en'];
@@ -93,6 +101,7 @@ const whole = computed({
         choice.value = 'custom';
     },
 });
+const confirmed = ref(false);
 const applied = ref(false);
 const reviewing = ref(false);
 const saving = ref(false);
@@ -141,7 +150,7 @@ async function save() {
             body: JSON.stringify({ revision, entries: entries.value }),
         });
         if (response.status === 204) {
-            window.location.replace(reader.urls.dashboard + '#book-progress');
+            window.location.replace(returnToWelcome ? reader.urls.dashboard : reader.urls.dashboard + '#book-progress');
             return;
         }
         error.value = response.status === 422 ? (await response.json()).message : copy.error;

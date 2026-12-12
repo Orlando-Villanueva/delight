@@ -21,6 +21,7 @@ class ExternalReadingController extends Controller
         $saved = $external->saved($user);
 
         return Inertia::render('ExternalReading', [
+            'returnToWelcome' => $user->needsOnboarding(),
             'sections' => $external->sections($user, $saved),
             'revision' => $external->revision($user, $saved),
             'maxTotal' => ExternalReadingService::MAX_TOTAL,

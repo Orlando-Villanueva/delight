@@ -130,3 +130,37 @@ it('rolls back the entire update when award evaluation fails', function () {
     $this->putJson(route('external-reading.update'), $data)->assertServerError();
     $this->assertDatabaseCount('external_readings', 0);
 });
+
+it('keeps welcome and the first dated reading available after saving past reading', function () {
+    $user = User::factory()->create(['reading_timezone' => 'UTC']);
+    $this->actingAs($user)->get(route('external-reading.edit'))
+        ->assertInertia(fn ($page) => $page->where('returnToWelcome', true));
+
+    $data = externalForm($user);
+    $data['entries']['1:1']['total'] = 2;
+    $this->putJson(route('external-reading.update'), $data)->assertNoContent();
+
+    $this->getJson(route('dashboard'))
+        ->assertJsonPath('onboarding.show', true)
+        ->assertJsonPath('onboarding.canRemind', true)
+        ->assertJsonPath('onboarding.plansUrl', route('plans.index'))
+        ->assertJsonPath('hasReadToday', false)
+        ->assertJsonPath('streak.currentStreak', 0);
+    expect($user->fresh()->onboarding_dismissed_at)->toBeNull()
+        ->and($user->fresh()->celebrated_first_reading_at)->toBeNull()
+        ->and($user->readingLogs()->count())->toBe(0);
+
+    $response = $this->postJson(route('logs.store'), [
+        'book_id' => 1, 'start_chapter' => 1, 'date_read' => now('UTC')->toDateString(),
+    ])->assertOk();
+    expect(collect($response->json('celebration.earned'))->pluck('display_name'))->toContain('First reading');
+
+    $this->getJson(route('dashboard'))
+        ->assertJsonPath('onboarding.show', false)
+        ->assertJsonPath('summary.totalChapters', 1)
+        ->assertJsonPath('streak.currentStreak', 1)
+        ->assertJsonPath('bookProgress.old_testament.processed_books.0.completed_count', 2)
+        ->assertJsonPath('bookProgress.old_testament.processed_books.0.next_completion_chapters', 1);
+    $this->get(route('external-reading.edit'))
+        ->assertInertia(fn ($page) => $page->where('returnToWelcome', false));
+});

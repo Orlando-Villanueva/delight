@@ -6,6 +6,7 @@
             <div class="space-y-2">
                 <Link data-first-reading :href="logUrl" class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-accent-500 px-5 py-3 text-sm font-semibold text-white hover:bg-accent-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500">{{ copy.firstReading }}</Link>
                 <a :href="onboarding.plansUrl" class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-gray-100 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">{{ copy.startReadingPlan }}</a>
+                <Link :href="pastReadingUrl" class="inline-flex min-h-11 w-full items-center justify-center rounded-lg px-3 text-center text-sm font-semibold text-primary-700 underline underline-offset-4 focus-visible:outline-2 dark:text-primary-300">{{ hasPastReading ? copy.editPastReading : copy.bringProgress }}</Link>
                 <button v-if="onboarding.canRemind" type="button" :disabled="busy || uncertain" class="min-h-11 w-full rounded-lg text-sm font-medium text-gray-600 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-500 disabled:opacity-50 dark:text-gray-300" @click="remind">{{ busy ? copy.onboardingReminder.scheduling : copy.onboardingReminder.remind }}</button>
             </div>
             <div v-if="error" role="alert" class="text-sm text-red-600 dark:text-red-400"><p>{{ error }}</p><a v-if="uncertain" :href="dashboardUrl" class="inline-flex min-h-11 items-center underline">{{ copy.refreshDashboard }}</a></div>
@@ -21,7 +22,7 @@ import type { DashboardOnboarding } from '@/dashboard-types';
 import { useReaderCopy } from '@/reader-copy';
 
 const copy = useReaderCopy();
-const { onboarding, csrfToken } = defineProps<{ onboarding: DashboardOnboarding; logUrl: string; dashboardUrl: string; csrfToken: string }>();
+const { onboarding, csrfToken } = defineProps<{ onboarding: DashboardOnboarding; logUrl: string; pastReadingUrl: string; hasPastReading: boolean; dashboardUrl: string; csrfToken: string }>();
 const emit = defineEmits<{ reminded: [] }>();
 const busy = ref(false);
 const uncertain = ref(false);

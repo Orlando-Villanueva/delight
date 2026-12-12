@@ -50,7 +50,7 @@
             </div>
         </div>
     </div>
-    <DashboardOnboarding v-if="onboarding.show && !refreshing" :onboarding="onboarding" :log-url="page.props.reader.urls.log" :dashboard-url="page.props.reader.urls.dashboard" :csrf-token="page.props.reader.csrfToken" @reminded="reminded" />
+    <DashboardOnboarding v-if="onboarding.show && !refreshing" :onboarding="onboarding" :past-reading-url="page.props.reader.urls.externalReading" :has-past-reading="bookProgress.external_chapters > 0" :log-url="page.props.reader.urls.log" :dashboard-url="page.props.reader.urls.dashboard" :csrf-token="page.props.reader.csrfToken" @reminded="reminded" />
 </template>
 
 <script setup lang="ts">

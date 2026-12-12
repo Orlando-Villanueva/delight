@@ -16,6 +16,8 @@ export function parseChapters(input: string, section: Section): number[] | null 
 
 export const externalCopy = {
     en: {
+        welcome: 'Back to welcome', skip: 'Skip for now', changeBooks: 'Change books in Settings',
+        confirmBooks: (count: number, extended: boolean) => `Use ${count} books, ${extended ? 'including' : 'excluding'} the Deuterocanonical books.`,
         help: 'Enter only reading you haven’t logged in Delight. These undated totals count toward lifetime progress and completion badges. They won’t change your history, streak or annual recap.',
         extended: 'Esther and Daniel have extra chapters in this collection. Enter totals for both ranges to count the whole book.',
         shortcut: 'Whole Bible shortcut', custom: 'Custom',
@@ -30,6 +32,8 @@ export const externalCopy = {
         none: 'No external readings for the included books.', removed: 'Removed',
     },
     fr: {
+        welcome: 'Retour à l’accueil', skip: 'Passer cette étape', changeBooks: 'Modifier les livres dans les paramètres',
+        confirmBooks: (count: number, extended: boolean) => `Utiliser ${count} livres, ${extended ? 'avec' : 'sans'} les livres deutérocanoniques.`,
         help: 'Saisissez uniquement les lectures absentes du journal Delight. Ces totaux sans date comptent pour votre progression et vos badges. Ils ne changent ni votre historique, ni votre série, ni votre bilan annuel.',
         extended: 'Esther et Daniel ont des chapitres supplémentaires dans cette collection. Remplissez les deux plages pour compter le livre entier.',
         shortcut: 'Raccourci pour la Bible entière', custom: 'Autre',
