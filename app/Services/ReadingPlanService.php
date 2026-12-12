@@ -20,6 +20,53 @@ class ReadingPlanService
     ) {}
 
     /**
+     * Get today's unlinked chapter keys for the provided plan chapters.
+     *
+     * Finds reading logs from today that match the given chapters but are NOT
+     * yet linked to the specified subscription (they may be linked to other
+     * subscriptions or completely unlinked).
+     *
+     * @return array<int, string>
+     */
+    public function getUnlinkedTodayChapterKeys(User $user, int $subscriptionId, array $chapters): array
+    {
+        if (empty($chapters)) {
+            return [];
+        }
+
+        $query = ReadingLog::where('user_id', $user->id)
+            ->whereDate('date_read', $this->readingCalendar->todayFor($user)->toMutable())
+            ->whereDoesntHave('planCompletions', function ($query) use ($subscriptionId) {
+                $query->where('reading_plan_subscription_id', $subscriptionId);
+            })
+            ->where(function ($query) use ($chapters) {
+                foreach ($chapters as $chapter) {
+                    $query->orWhere(function ($query) use ($chapter) {
+                        $query->where('book_id', $chapter['book_id'])
+                            ->where('chapter', $chapter['chapter']);
+                    });
+                }
+            })
+            ->select(['book_id', 'chapter'])
+            ->distinct()
+            ->get();
+
+        return $query->map(fn ($log) => $log->book_id.'-'.$log->chapter)->unique()->values()->toArray();
+    }
+
+    public function catalogue(User $user): array
+    {
+        $plans = ReadingPlan::active()->availableTo($user)->get();
+        $subscriptions = $user->readingPlanSubscriptions()
+            ->whereIn('reading_plan_id', $plans->pluck('id'))
+            ->with(['plan', 'dayCompletions.readingLog:id,book_id,chapter'])
+            ->get()
+            ->keyBy('reading_plan_id');
+
+        return [$plans, $subscriptions];
+    }
+
+    /**
      * Subscribe a user to a reading plan.
      * Deactivates any other active subscriptions for the user.
      */

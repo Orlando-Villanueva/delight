@@ -4,6 +4,7 @@ import type { ColorValue } from 'react-native';
 export const bottomNavigationIcons = {
   home: 'chart-line',
   log: 'plus',
+  plans: 'book-open-page-variant',
   history: 'history',
 } as const;
 
