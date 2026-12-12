@@ -122,14 +122,15 @@ it('defaults and saves a fresh reading at account midnight despite a different b
     expect($before['values']['date_read'])->toBe('2026-10-14');
 
     $this->travelTo(CarbonImmutable::parse('2026-10-14 15:00:00', 'UTC'));
+    $tokyoToday = '2026-10-15';
     $after = readingLogPageProps($this->get(route('logs.create'))->assertOk());
-    expect($after['dates'])->toBe(['today' => '2026-10-15', 'yesterday' => '2026-10-14']);
-    expect($after['values']['date_read'])->toBe('2026-10-15');
+    expect($after['dates'])->toBe(['today' => $tokyoToday, 'yesterday' => '2026-10-14']);
+    expect($after['values']['date_read'])->toBe($tokyoToday);
 
     $this->postJson(route('logs.store'), [
         'book_id' => 43, 'start_chapter' => 1, 'date_read' => $after['values']['date_read'],
-    ])->assertOk()->assertJsonPath('reading.date_read', '2026-10-15');
-    $this->assertDatabaseHas('reading_logs', ['user_id' => $user->id, 'date_read' => '2026-10-15 00:00:00']);
+    ])->assertOk()->assertJsonPath('reading.date_read', $tokyoToday);
+    $this->assertDatabaseHas('reading_logs', ['user_id' => $user->id, 'date_read' => $tokyoToday.' 00:00:00']);
 });
 
 it('refreshes the JSON date choices after account-local midnight and keeps yesterday selected', function () {

@@ -5,7 +5,7 @@
             <h1 id="log-reading-title" class="text-2xl font-bold text-gray-900 dark:text-white">{{ copy.logReading }}</h1>
             <p class="mt-1 text-gray-600 dark:text-gray-400">{{ copy.recordToday }}</p>
         </header>
-        <ReadingLogForm :key="page.props.reader.user.id" :config="config" :session="session" @leave-warning="needsWarning = $event" />
+        <ReadingLogForm :key="page.props.reader.user.id" :config="config" :session="session" @date-selected="session.dateExplicitlySelected = true" @leave-warning="needsWarning = $event" />
     </section>
 </template>
 
