@@ -15,11 +15,21 @@ function renderLogTabSpacer({ style }: BottomTabBarButtonProps) {
 }
 
 function renderStandardTabButton(props: BottomTabBarButtonProps) {
-  return <StandardTabButton {...props} />;
+  return (
+    <StandardTabButton
+      {...props}
+      accessibilityLabel={props['aria-label']}
+      accessibilityState={{ selected: props['aria-selected'] }}
+    />
+  );
 }
 
 function renderHomeTabIcon({ color, size }: { color: ColorValue; size: number }) {
   return <BottomNavigationIcon color={color} name={bottomNavigationIcons.home} size={size} />;
+}
+
+function renderPlansTabIcon({ color, size }: { color: ColorValue; size: number }) {
+  return <BottomNavigationIcon color={color} name={bottomNavigationIcons.plans} size={size} />;
 }
 
 function renderHistoryTabIcon({ color, size }: { color: ColorValue; size: number }) {
@@ -53,6 +63,8 @@ export default function TabsLayout() {
             name="home"
             options={{
               title: 'Home',
+              // Balance the two destinations to the right of the floating Log action.
+              tabBarItemStyle: { flex: 2 },
               tabBarAccessibilityLabel: 'Home tab',
               tabBarButton: renderStandardTabButton,
               tabBarIcon: renderHomeTabIcon,
@@ -64,6 +76,16 @@ export default function TabsLayout() {
               title: 'Log',
               tabBarAccessibilityLabel: 'Log a reading tab',
               tabBarButton: renderLogTabSpacer,
+            }}
+          />
+          <Tabs.Screen
+            name="plans"
+            options={{
+              title: 'Plans',
+              popToTopOnBlur: true,
+              tabBarAccessibilityLabel: 'Plans tab',
+              tabBarButton: renderStandardTabButton,
+              tabBarIcon: renderPlansTabIcon,
             }}
           />
           <Tabs.Screen
