@@ -1,0 +1,184 @@
+<template>
+    <div class="mx-auto max-w-[44rem] space-y-4 sm:space-y-5 text-gray-900 dark:text-white">
+        <Head :title="readerCopy.externalReading" />
+        <header>
+            <Link :href="returnToWelcome ? reader.urls.dashboard : reader.urls.settings + '#reading'" class="inline-flex min-h-11 items-center text-sm text-primary-700 hover:underline dark:text-primary-300"><span aria-hidden="true" class="mr-1">←</span>{{ returnToWelcome ? copy.welcome : readerCopy.settingsTitle }}</Link>
+            <h1 ref="title" tabindex="-1" class="text-2xl font-bold outline-none">{{ reviewing ? copy.confirm : readerCopy.externalReading }}</h1>
+            <p class="mt-2 text-sm leading-6 sm:text-base text-gray-600 dark:text-gray-300">{{ copy.help }}</p>
+        </header>
+        <template v-if="step === 'start'">
+            <form class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-700 dark:bg-gray-800" @submit.prevent="apply">
+                <div class="flex items-center gap-3 border-b border-gray-200 pb-4 dark:border-gray-700">
+                    <ReadingActionIcon icon="book" class="hidden sm:block" />
+                    <div>
+                        <p class="font-semibold">{{ readerCopy.selectedBooks(bookCount) }}</p>
+                        <p class="text-xs text-gray-600 sm:text-sm dark:text-gray-300">{{ copy.collection(reader.includeDeuterocanonical) }}</p>
+                    </div>
+                    <Link :href="reader.urls.settings + '#reading'" class="ml-auto inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">{{ copy.changeBooks }}</Link>
+                </div>
+                <label v-if="returnToWelcome" class="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+                    <input v-model="confirmed" type="checkbox" required class="size-5 shrink-0 rounded accent-primary-600" />
+                    {{ copy.confirmBooks }}
+                </label>
+                <fieldset aria-describedby="effect">
+                    <legend class="mb-3 font-bold sm:text-lg">{{ copy.question }}</legend>
+                    <div class="grid grid-cols-4 gap-1.5 sm:gap-3">
+                        <label v-for="option in options" :key="option" class="relative cursor-pointer">
+                            <input v-model="choice" type="radio" name="bible-total" :value="option" class="peer sr-only" />
+                            <span class="flex min-h-12 items-center justify-center rounded-lg border border-gray-300 text-sm font-semibold peer-checked:border-primary-600 peer-checked:bg-primary-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 sm:text-base dark:border-gray-600">{{ option === 'custom' ? copy.custom : option }}</span>
+                        </label>
+                    </div>
+                    <label v-if="choice === 'custom'" class="mt-3 flex items-center gap-2 rounded-lg border border-gray-300 px-3 focus-within:border-primary-600 focus-within:ring-2 focus-within:ring-primary-300 dark:border-gray-600">
+                        <input id="whole" v-model="custom" type="number" min="1" :max="maxTotal" required inputmode="numeric" class="min-h-12 w-20 flex-1 border-none bg-transparent font-semibold focus:outline-none focus:ring-0" />
+                        <span class="text-right text-sm text-gray-600 dark:text-gray-300">{{ copy.customLabel }}</span>
+                    </label>
+                </fieldset>
+                <div id="effect" class="rounded-lg bg-primary-50 p-3 text-sm sm:p-4 dark:bg-primary-900/30">
+                    <p aria-live="polite" class="font-semibold text-primary-900 dark:text-primary-200">{{ whole && Number.isInteger(whole) && whole > 0 && whole <= maxTotal ? copy.minimum(whole, bookCount) : copy.customLabel + ' (1–' + maxTotal + ')' }}</p>
+                    <p class="mt-1 text-gray-700 dark:text-gray-300">{{ copy.effect }}</p>
+                </div>
+                <button type="submit" class="min-h-12 w-full rounded-lg bg-primary-600 px-3 font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2">{{ copy.start }} <span aria-hidden="true">→</span></button>
+            </form>
+            <button type="button" class="flex w-full items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4 text-left hover:border-primary-400 sm:px-6 dark:border-gray-700 dark:bg-gray-800" @click="changeStep('books')">
+                <span>
+                    <span class="block font-semibold">{{ copy.individual }}</span>
+                    <span class="block text-sm text-gray-600 dark:text-gray-300">{{ copy.individualHelp }}</span>
+                </span>
+                <span aria-hidden="true" class="text-xl text-primary-700 dark:text-primary-300">›</span>
+            </button>
+            <p class="text-center text-sm text-gray-600 dark:text-gray-300">{{ copy.unsaved }}</p>
+            <Link v-if="returnToWelcome" :href="reader.urls.dashboard" class="flex min-h-11 items-center justify-center text-sm underline">{{ copy.skip }}</Link>
+        </template>
+        <section v-else-if="step === 'books'" class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800">
+            <div class="flex flex-wrap items-center justify-between gap-x-3">
+                <h2 class="text-lg font-semibold">{{ copy.totals }}</h2>
+                <button type="button" class="min-h-11 text-sm font-semibold text-primary-700 underline dark:text-primary-300" @click="changeStep('start')">{{ copy.shortcut }}</button>
+            </div>
+            <p class="text-sm text-gray-600 dark:text-gray-300">{{ readerCopy.selectedBooks(bookCount) }} · {{ copy.collection(reader.includeDeuterocanonical) }}</p>
+            <p class="my-2 text-sm leading-6 text-gray-600 dark:text-gray-300">{{ copy.hint }}</p>
+            <p v-if="reader.includeDeuterocanonical" class="mb-3 text-sm text-gray-600 dark:text-gray-300">{{ copy.extended }}</p>
+            <input v-model="query" type="search" :placeholder="copy.search" :aria-label="copy.search" class="form-input mb-3 w-full rounded-lg" />
+            <p v-if="!visible.length">{{ copy.empty }}</p>
+            <div v-for="row in visible" :key="row.key" class="scroll-mb-28 border-t border-gray-200 py-3 dark:border-gray-700">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label :for="row.key" class="font-medium">{{ row.label }}</label>
+                    <label class="flex items-center gap-2 text-sm">
+                        {{ copy.total }}
+                        <input :id="row.key" v-model="row.total" @change="row.baseline = row.total" type="number" min="0" :max="maxTotal" inputmode="numeric" :aria-label="row.label + ' · ' + copy.total" class="form-input w-24 rounded-lg" />
+                    </label>
+                </div>
+                <details v-if="row.section.end > row.section.start" :open="!!row.input">
+                    <summary class="w-fit cursor-pointer py-2 text-sm text-primary-700 dark:text-primary-300">{{ copy.partial }}</summary>
+                    <input v-model="row.input" type="text" maxlength="800" :placeholder="row.section.start + '–' + row.section.end" :aria-label="row.label + ' · ' + copy.partial" class="form-input w-full rounded-lg" />
+                </details>
+            </div>
+        </section>
+        <section v-else class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            <p class="mb-4 text-sm leading-6">{{ copy.warning }}</p>
+            <p v-if="!review.length">{{ copy.none }}</p>
+            <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                <li v-for="row in review" :key="row.key" class="py-3">
+                    <div class="flex justify-between gap-2 font-medium"><span>{{ row.label }}</span><span>{{ row.total || row.chapters.length ? copy.total + ' · ' + row.total : copy.removed }}</span></div>
+                    <p v-if="row.chapters.length" class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ copy.partial }} · {{ row.chapters.join(', ') }}</p>
+                </li>
+            </ul>
+        </section>
+        <footer v-if="step !== 'start'" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+            <p v-if="error" role="alert" class="mb-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
+            <div class="flex flex-wrap justify-end gap-2">
+                <Link v-if="returnToWelcome && !reviewing" :href="reader.urls.dashboard" class="mr-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
+                <button v-if="reviewing" :disabled="saving" class="min-h-11 px-3 underline" @click="changeStep('books')">{{ copy.edit }}</button>
+                <button :disabled="saving" class="min-h-11 rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50" @click="reviewing ? save() : prepare()">{{ reviewing ? copy.save : copy.review }}</button>
+            </div>
+        </footer>
+    </div>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, ref } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { applyWholeBibleMinimum, externalCopy, parseChapters, type Section } from '@/external-reading';
+import ReadingActionIcon from '@/components/ReadingActionIcon.vue';
+import { useLeaveWarning } from '@/useLeaveWarning';
+import { useReaderCopy } from '@/reader-copy';
+import type { ReaderPageProps } from '@/reader-types';
+
+const { sections, revision, maxTotal, returnToWelcome } = defineProps<{ returnToWelcome: boolean; sections: Record<string, Section>; revision: string; maxTotal: number }>();
+const reader = usePage<ReaderPageProps>().props.reader;
+const readerCopy = useReaderCopy();
+const copy = externalCopy[reader.locale === 'fr' ? 'fr' : 'en'];
+const rows = ref(Object.entries(sections).map(([key, section]) => ({
+    key, section, total: section.total, baseline: section.total, input: section.chapters.join(', '),
+    label: section.start > 1 || sections[key.split(':')[0] + ':' + (section.end + 1)]
+        ? section.name + ' ' + section.start + '–' + section.end : section.name,
+})));
+const bookCount = rows.value.filter(row => row.section.start === 1).length;
+const query = ref('');
+const visible = computed(() => rows.value.filter(row => row.label.toLowerCase().includes(query.value.trim().toLowerCase())));
+const options = [1, 2, 3, 'custom'] as const;
+const initial = Math.max(1, Math.min(...rows.value.map(row => row.total)));
+const choice = ref<number | 'custom'>(initial > 3 ? 'custom' : initial);
+const custom = ref<number | ''>(initial > 3 ? initial : '');
+const whole = computed(() => choice.value === 'custom' ? custom.value : choice.value);
+const confirmed = ref(false);
+type Step = 'start' | 'books' | 'review';
+const step = ref<Step>(rows.value.some(row => row.total || row.input) ? 'books' : 'start');
+const reviewing = computed(() => step.value === 'review');
+const saving = ref(false);
+const title = ref<HTMLElement>();
+const error = ref('');
+const entries = ref<Record<string, { total: number; chapters: number[] }>>({});
+const review = computed(() => rows.value.map(row => ({ ...row, ...entries.value[row.key] }))
+    .filter(row => row.total || row.chapters.length || row.section.total || row.section.chapters.length));
+
+useLeaveWarning(() => !saving.value && rows.value.some(row => row.total !== row.section.total || row.input !== row.section.chapters.join(', ')), copy.discard);
+
+function apply() {
+    if (!whole.value) return;
+    applyWholeBibleMinimum(rows.value, whole.value);
+    void changeStep('books');
+}
+
+async function changeStep(value: Step) {
+    error.value = '';
+    query.value = '';
+    step.value = value;
+    await nextTick();
+    title.value?.focus();
+    title.value?.closest('main')?.scrollTo(0, 0);
+}
+
+function prepare() {
+    for (const row of rows.value) {
+        const chapters = parseChapters(row.input, row.section);
+        if (!Number.isInteger(row.total) || row.total < 0 || row.total > maxTotal || !chapters || chapters.length === row.section.end - row.section.start + 1) {
+            query.value = row.label;
+            error.value = row.label + ' · ' + (!chapters || chapters.length === row.section.end - row.section.start + 1 ? copy.invalid : copy.total + ' 0–' + maxTotal);
+            nextTick(() => document.getElementById(row.key)?.focus());
+            return;
+        }
+        entries.value[row.key] = { total: row.total, chapters };
+    }
+    void changeStep('review');
+}
+
+async function save() {
+    if (saving.value) return;
+    saving.value = true;
+    error.value = '';
+    try {
+        const response = await fetch(reader.urls.externalReading, {
+            method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': reader.csrfToken },
+            body: JSON.stringify({ revision, entries: entries.value }),
+        });
+        if (response.status === 204) {
+            window.location.replace(returnToWelcome ? reader.urls.dashboard : reader.urls.dashboard + '#book-progress');
+            return;
+        }
+        error.value = response.status === 422 ? (await response.json()).message : copy.error;
+    } catch {
+        error.value = copy.error;
+    }
+    saving.value = false;
+}
+</script>

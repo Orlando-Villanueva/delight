@@ -32,14 +32,14 @@ class AchievementService
     /**
      * @return array{awarded: int, skipped_duplicates: int, updated_completion_dates: int, would_award: int, would_award_by_key: array<string, int>, would_update_completion_dates: int, would_update_completion_dates_by_key: array<string, int>, candidates: Collection<int, array<string, mixed>>, awarded_achievements: Collection<int, UserAchievement>}
      */
-    public function evaluateAndAward(User $user, bool $dryRun = false, bool $reconcileExistingCompletionDates = false): array
+    public function evaluateAndAward(User $user, bool $dryRun = false, bool $reconcileExistingCompletionDates = false, bool $lifetimeOnly = false): array
     {
         $existingContexts = $user->achievements()
             ->get(['id', 'achievement_key', 'context_key', 'earned_at', 'completed_on', 'metadata'])
             ->mapWithKeys(fn (UserAchievement $achievement): array => [
                 $achievement->achievement_key.'|'.$achievement->context_key => $achievement,
             ]);
-        $candidates = $this->buildAwardCandidates($user, $existingContexts, $reconcileExistingCompletionDates);
+        $candidates = $this->buildAwardCandidates($user, $existingContexts, $reconcileExistingCompletionDates, $lifetimeOnly);
         $awardedAchievements = collect();
         $awarded = 0;
         $skippedDuplicates = 0;
@@ -613,10 +613,10 @@ class AchievementService
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    private function buildAwardCandidates(User $user, Collection $existingContexts, bool $reconcileExistingCompletionDates): Collection
+    private function buildAwardCandidates(User $user, Collection $existingContexts, bool $reconcileExistingCompletionDates, bool $lifetimeOnly): Collection
     {
         $definitions = $this->definitions();
-        $readingDates = $this->readingDates($user);
+        $readingDates = $lifetimeOnly ? collect() : $this->readingDates($user);
         $distinctReadingDays = $readingDates->count();
         $longestStreak = $this->longestStreak($readingDates);
         $includeDeuterocanonical = $user->includesDeuterocanonicalBooks();
@@ -824,7 +824,7 @@ class AchievementService
                             $existingContexts
                         );
 
-                        if ($completedOn === null) {
+                        if ($completedOn === null && $existingContexts->has('book_completed|'.$contextKey)) {
                             return null;
                         }
 
@@ -835,12 +835,13 @@ class AchievementService
                                 'book_id' => $book['book_id'],
                                 'book_name' => $bookName,
                                 'completion_number' => $completionNumber,
+                                ...($completedOn === null ? ['undated' => true] : []),
                             ],
                             [
                                 'display_name' => "Completed {$bookName}",
                                 'description' => "You completed {$bookName}.",
                                 'sort_order' => 100 + $book['book_id'],
-                                'completed_on' => $completedOn->toDateString(),
+                                'completed_on' => $completedOn?->toDateString(),
                             ]
                         );
                     })
@@ -873,7 +874,7 @@ class AchievementService
                             $existingContexts
                         );
 
-                        if ($completedOn === null) {
+                        if ($completedOn === null && $existingContexts->has('testament_completed|'.$contextKey)) {
                             return null;
                         }
 
@@ -884,11 +885,12 @@ class AchievementService
                                 'testament' => $testament['key'],
                                 'label' => $testament['label'],
                                 'completion_number' => $completionNumber,
+                                ...($completedOn === null ? ['undated' => true] : []),
                             ],
                             [
                                 'display_name' => "Completed the {$testament['label']}",
                                 'description' => "You completed every book in the {$testament['label']}.",
-                                'completed_on' => $completedOn->toDateString(),
+                                'completed_on' => $completedOn?->toDateString(),
                             ]
                         );
                     })
@@ -928,7 +930,7 @@ class AchievementService
                     $existingContexts
                 );
 
-                if ($completedOn === null) {
+                if ($completedOn === null && $existingContexts->has('bible_completed|'.$contextKey)) {
                     return null;
                 }
 
@@ -938,11 +940,12 @@ class AchievementService
                     [
                         'collection_key' => $collectionKey,
                         'completion_number' => $completionNumber,
+                        ...($completedOn === null ? ['undated' => true] : []),
                     ],
                     [
                         'display_name' => "Completed the {$collectionLabel}",
                         'description' => "You completed the {$collectionLabel}.",
-                        'completed_on' => $completedOn->toDateString(),
+                        'completed_on' => $completedOn?->toDateString(),
                     ]
                 );
             })
@@ -1049,6 +1052,7 @@ class AchievementService
     private function existingCompletionDateRequirements(Collection $existingContexts): Collection
     {
         $awards = $existingContexts->filter(fn (UserAchievement $award): bool => $award->completed_on === null
+            && ! ($award->metadata['undated'] ?? false)
             && in_array($award->achievement_key, ['book_completed', 'testament_completed', 'bible_completed'], true));
 
         if ($awards->isEmpty()) {

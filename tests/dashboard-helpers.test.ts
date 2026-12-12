@@ -24,9 +24,9 @@ function dashboardProps(): DashboardProps {
         summary: { daysRead: 0, totalChapters: 0, bookCompletions: 0, averageChaptersPerDay: 0, elapsedDays: 0 },
         calendar: { monthName: 'January', days: [], thisMonthReadings: 0, thisMonthChapters: 0, daysPassedInMonth: 1 },
         bookProgress: {
-            bible_completions: 0, first_coverage_percent: 0, next_completion_progress_percent: 0,
-            old_testament: { processed_books: [], completed_books: 0, in_progress_books: 0, not_started_books: 39 },
-            new_testament: { processed_books: [], completed_books: 0, in_progress_books: 0, not_started_books: 27 },
+            external_chapters: 0, bible_completions: 0, first_coverage_percent: 0, next_completion_progress_percent: 0,
+            old_testament: { testament_completions: 0, next_completion_chapters: 0, next_completion_target: 929, processed_books: [], completed_books: 0, in_progress_books: 0, not_started_books: 39 },
+            new_testament: { testament_completions: 0, next_completion_chapters: 0, next_completion_target: 260, processed_books: [], completed_books: 0, in_progress_books: 0, not_started_books: 27 },
             deuterocanonical: null,
         },
         recentActivity: [],

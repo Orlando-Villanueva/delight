@@ -26,3 +26,12 @@ test('streak unit sits beside the existing prominent count without repeating it'
     assert.equal(readerCopy('fr').inARow(1), 'jour d’affilée');
     assert.equal(readerCopy('fr').inARow(7), 'jours d’affilée');
 });
+
+test('Bible progress separates the upcoming read from earned completions', () => {
+    const copy = readerCopy('en');
+    assert.equal(copy.ordinalBibleRead('3rd'), 'Third Bible read');
+    assert.equal(copy.bibleCompleted(1), 'Completed once');
+    assert.equal(copy.bibleCompleted(2), 'Completed twice');
+    assert.equal(copy.bibleCompleted(12), 'Completed 12 times');
+    assert.equal(readerCopy('fr').bibleCompleted(2), 'Bible lue 2 fois');
+});

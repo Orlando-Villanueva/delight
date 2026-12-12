@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 
 class BookProgressService
 {
-    public function __construct(private BibleReferenceService $bibleReferenceService) {}
+    public function __construct(private BibleReferenceService $bibleReferenceService, private ExternalReadingService $external) {}
 
     /**
      * Determine first-coverage and lifetime completion progress for the user's included Bible.
@@ -34,6 +34,19 @@ class BookProgressService
             : collect();
         $books = $oldTestamentBooks->concat($newTestamentBooks)->concat($deuterocanonicalBooks)->values();
         $occurrences = $this->chapterOccurrences($user, $books);
+        $externalChapters = 0;
+        $saved = $this->external->saved($user);
+        if ($saved) {
+            foreach ($this->external->sections($user, $saved) as $key => $section) {
+                [$bookId] = explode(':', $key);
+                foreach (range($section['start'], $section['end']) as $chapter) {
+                    $amount = $section['total'] + (int) in_array($chapter, $section['chapters'], true);
+                    $chapterKey = $this->chapterKey((int) $bookId, $chapter);
+                    $occurrences->put($chapterKey, $occurrences->get($chapterKey, 0) + $amount);
+                    $externalChapters += $amount;
+                }
+            }
+        }
 
         $testaments = [
             'old_testament' => $this->buildTestamentProgress(BibleTestament::Old->label(), $oldTestamentBooks, $occurrences),
@@ -62,6 +75,7 @@ class BookProgressService
         $bookCompletions = (int) $processedBooks->sum('completed_count');
 
         return [
+            'external_chapters' => $externalChapters,
             'total_books' => $totalBooks,
             'completed_books' => $completedBooks,
             'in_progress_books' => $inProgressBooks,
@@ -79,7 +93,7 @@ class BookProgressService
     }
 
     /**
-     * Build progress data for one testament from already aggregated log counts.
+     * Build progress data for one testament from already aggregated chapter counts.
      *
      * @param  Collection<int, array<string, mixed>>  $books
      * @param  Collection<string, int>  $occurrences
