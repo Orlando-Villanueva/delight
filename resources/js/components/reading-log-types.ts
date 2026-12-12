@@ -61,6 +61,7 @@ export type ReadingSession = {
     outcome: ReadingOutcome | null;
     dateContext: ReadingDates | null;
     dateTimeZone: string | null;
+    dateExplicitlySelected: boolean;
     submissionContext: ReadingSubmissionContext | null;
     uncertain: boolean;
 };

@@ -251,8 +251,9 @@ test('does not let an unconsumed validation outcome roll a newer remount calenda
     assert.equal(applied.values.start_chapter, '3');
 });
 
-test('applies a successful reset using the latest date context after settling', async () => {
+test('a successful save clears the explicit date for a fresh form the next day', async () => {
     const session = createReadingLogSession(draft());
+    session.dateExplicitlySelected = true;
 
     await submitReadingLog(session, session.snapshot.values, options(async () => response(200, success())));
     assert.equal(consumeReadingLogOutcome(session).kind, 'success');
@@ -261,7 +262,7 @@ test('applies a successful reset using the latest date context after settling', 
     });
 
     assert.deepEqual(applied.dates, { today: '2026-10-15', yesterday: '2026-10-14' });
-    assert.equal(applied.values.date_read, '2026-10-14');
+    assert.equal(applied.values.date_read, '2026-10-15');
 });
 
 test('uses newer fetched date context over an older session calendar', () => {

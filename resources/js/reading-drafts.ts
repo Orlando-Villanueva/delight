@@ -1,5 +1,5 @@
 import { computed, type ComputedRef } from 'vue';
-import { createReadingLogSession, updateReadingLogDateContext } from './components/reading-log-session.ts';
+import { createReadingLogSession, hasReadingLogEdits, reconcileReadingLogDate, updateReadingLogDateContext } from './components/reading-log-session.ts';
 import type { BibleBook, ReadingDates, ReadingFormConfig, ReadingSession } from './components/reading-log-types.ts';
 import type { ReaderProps } from './reader-types.ts';
 
@@ -36,8 +36,8 @@ export function refreshReadingDates(session: ReadingSession, dates: ReadingDates
     if (!timeZoneChanged && previous && dates.today < previous.today) return;
     if (timeZoneChanged && previous) {
         session.snapshot.values.date_read = dateAfterTimeZoneChange(selected, previous, dates);
-    } else if (![dates.today, dates.yesterday].includes(selected)) {
-        session.snapshot.values.date_read = dates.today;
+    } else {
+        reconcileReadingLogDate(session, dates);
     }
     updateReadingLogDateContext(session, dates, timeZone || undefined);
 }
@@ -52,8 +52,7 @@ export function readingDraftFor(userId: number, config: ReadingFormConfig, timeZ
 
 export function hasReadingDraft(): boolean {
     if (!draft) return false;
-    const { values } = draft.snapshot;
-    return Boolean(draft.pending || draft.uncertain || values.book_id || values.start_chapter || values.end_chapter || values.notes_text || (draft.dateContext && values.date_read !== draft.dateContext.today));
+    return Boolean(draft.pending || draft.uncertain || hasReadingLogEdits(draft.snapshot.values, draft.dateContext?.today));
 }
 
 export function isReadingBookAvailable(bookId: string, books: BibleBook[]): boolean {

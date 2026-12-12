@@ -8,7 +8,11 @@ import { ordinal } from '../resources/js/dashboard-helpers.ts';
 import { consumeReadingLogOutcome, createReadingLogSession, readingSuccessPresentation, readingValidationPresentation, submitReadingLog } from '../resources/js/components/reading-log-session.ts';
 
 const settings = { preferred_locale: 'en', include_deuterocanonical: false, daily_reading_reminder_enabled: false, streak_warning_enabled: false, reading_timezone: 'Asia/Tokyo' };
-const config = () => ({ values: { book_id: '', start_chapter: '', end_chapter: '', date_read: '2026-11-12', notes_text: '' }, dates: { today: '2026-11-12', yesterday: '2026-11-11' } });
+const config = (dates = { today: '2026-11-12', yesterday: '2026-11-11' }) => ({
+    values: { book_id: '', start_chapter: '', end_chapter: '', date_read: dates.today, notes_text: '' },
+    dates,
+});
+const nextDay = () => config({ today: '2026-11-13', yesterday: '2026-11-12' });
 
 test('clean cached settings adopt newly confirmed language', () => {
     assert.deepEqual(reconcileSettings(settings, settings, { ...settings, preferred_locale: 'fr' }), { ...settings, preferred_locale: 'fr' });
@@ -84,19 +88,43 @@ test('calendar refresh never modifies a pending or uncertain reading submission'
     clearReadingDraft();
     const draft = readingDraftFor(1, config());
     draft.pending = new Promise(() => {});
-    refreshReadingDates(draft, { today: '2026-11-10', yesterday: '2026-11-09' });
+    refreshReadingDates(draft, nextDay().dates);
     assert.equal(draft.snapshot.values.date_read, '2026-11-12');
     draft.pending = null;
     draft.uncertain = true;
-    refreshReadingDates(draft, { today: '2026-11-10', yesterday: '2026-11-09' });
+    refreshReadingDates(draft, nextDay().dates);
     assert.equal(draft.snapshot.values.date_read, '2026-11-12');
+    clearReadingDraft();
+});
+
+test('reopening an untouched log uses the new reader day without creating a draft', () => {
+    clearReadingDraft();
+    readingDraftFor(1, config(), 'Asia/Tokyo');
+
+    const reopened = readingDraftFor(1, nextDay(), 'Asia/Tokyo');
+
+    assert.equal(reopened.snapshot.values.date_read, '2026-11-13');
+    assert.equal(hasReadingDraft(), false);
+    clearReadingDraft();
+});
+
+test('a parked reading keeps its date, chapters and note when Today becomes Yesterday', () => {
+    clearReadingDraft();
+    const draft = readingDraftFor(1, config(), 'Asia/Tokyo');
+    const values = { book_id: '43', start_chapter: '2', end_chapter: '4', date_read: '2026-11-12', notes_text: 'Keep this' };
+    Object.assign(draft.snapshot.values, values);
+
+    const reopened = readingDraftFor(1, nextDay(), 'Asia/Tokyo');
+
+    assert.deepEqual(reopened.snapshot.values, values);
+    assert.equal(reopened.dateContext.yesterday, values.date_read);
     clearReadingDraft();
 });
 
 test('date refresh keeps an absolute Today selection across midnight and only remaps on timezone change', () => {
     clearReadingDraft();
     const draft = readingDraftFor(1, config(), 'America/Toronto');
-    draft.snapshot.values.date_read = '2026-11-12';
+    draft.dateExplicitlySelected = true;
     refreshReadingDates(draft, { today: '2026-11-13', yesterday: '2026-11-12' }, 'America/Toronto');
     assert.equal(draft.snapshot.values.date_read, '2026-11-12');
 

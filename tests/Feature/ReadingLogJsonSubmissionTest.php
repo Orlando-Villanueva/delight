@@ -114,6 +114,24 @@ it('returns the existing range message as a JSON field error', function () {
     $this->assertDatabaseCount('reading_logs', 0);
 });
 
+it('defaults and saves a fresh reading at account midnight despite a different browser timezone', function () {
+    $user = User::factory()->create(['reading_timezone' => 'Asia/Tokyo']);
+    $this->actingAs($user)->withUnencryptedCookie('reading_timezone_report', 'America/Los_Angeles');
+    $this->travelTo(CarbonImmutable::parse('2026-10-14 14:59:59', 'UTC'));
+    $before = readingLogPageProps($this->get(route('logs.create'))->assertOk());
+    expect($before['values']['date_read'])->toBe('2026-10-14');
+
+    $this->travelTo(CarbonImmutable::parse('2026-10-14 15:00:00', 'UTC'));
+    $after = readingLogPageProps($this->get(route('logs.create'))->assertOk());
+    expect($after['dates'])->toBe(['today' => '2026-10-15', 'yesterday' => '2026-10-14']);
+    expect($after['values']['date_read'])->toBe('2026-10-15');
+
+    $this->postJson(route('logs.store'), [
+        'book_id' => 43, 'start_chapter' => 1, 'date_read' => $after['values']['date_read'],
+    ])->assertOk()->assertJsonPath('reading.date_read', '2026-10-15');
+    $this->assertDatabaseHas('reading_logs', ['user_id' => $user->id, 'date_read' => '2026-10-15 00:00:00']);
+});
+
 it('refreshes the JSON date choices after account-local midnight and keeps yesterday selected', function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-14 03:59:59', 'UTC'));
     $user = User::factory()->create(['reading_timezone' => 'America/Toronto']);
