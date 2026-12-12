@@ -3,9 +3,9 @@
         <fieldset class="m-0 min-w-0 space-y-6 border-0 p-0" :disabled="saving">
             <fieldset class="space-y-2">
                 <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ messages.when }}</legend>
-                <div data-date-read-segmented-control class="grid grid-cols-2 overflow-hidden rounded-lg border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-700">
+                <div :key="dates.today" data-date-read-segmented-control class="grid grid-cols-2 overflow-hidden rounded-lg border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-700">
                     <div v-for="day in (['today', 'yesterday'] as const)" :key="day" class="flex items-center" :class="day === 'yesterday' ? 'border-l border-gray-300 dark:border-gray-600' : ''">
-                        <input :id="day" v-model="values.date_read" type="radio" name="date_read" :value="dates[day]" class="peer sr-only" :aria-invalid="Boolean(errors.date_read)" :aria-describedby="errors.date_read ? 'date_read-error' : undefined">
+                        <input :id="day" v-model="values.date_read" type="radio" @click="emit('dateSelected')" @keyup.space="emit('dateSelected')" name="date_read" :value="dates[day]" class="peer sr-only" :aria-invalid="Boolean(errors.date_read)" :aria-describedby="errors.date_read ? 'date_read-error' : undefined">
                         <label :for="day" class="flex w-full cursor-pointer items-center justify-center bg-transparent px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 peer-checked:bg-primary-50 peer-checked:text-primary-700 peer-checked:hover:bg-primary-50 peer-focus-visible:relative peer-focus-visible:z-10 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500 peer-focus-visible:ring-inset dark:text-gray-200 dark:hover:bg-gray-600 dark:peer-checked:bg-primary-900/30 dark:peer-checked:text-primary-300 dark:peer-checked:hover:bg-primary-900/30">{{ messages[day] }}</label>
                     </div>
                 </div>
@@ -90,7 +90,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { consumeReadingLogOutcome, initializeReadingLogForm, readingSuccessPresentation, readingValidationPresentation, setReadingLogUncertain, submitReadingLog, updateReadingLogDateContext, updateReadingLogSnapshot } from '@/components/reading-log-session.ts';
+import { consumeReadingLogOutcome, hasReadingLogEdits, initializeReadingLogForm, readingSuccessPresentation, readingValidationPresentation, setReadingLogUncertain, submitReadingLog, updateReadingLogDateContext, updateReadingLogSnapshot } from '@/components/reading-log-session.ts';
 import ReadingCelebration from '@/components/ReadingCelebration.vue';
 import TransientNotice from '@/components/TransientNotice.vue';
 import ReadingNoteDialog from '@/components/ReadingNoteDialog.vue';
@@ -101,7 +101,7 @@ import type { ReaderPageProps } from '@/reader-types';
 import { usePage } from '@inertiajs/vue3';
 
 const { config, session } = defineProps<{ config: ReadingFormConfig; session: ReadingSession }>();
-const emit = defineEmits<{ leaveWarning: [needed: boolean] }>();
+const emit = defineEmits<{ dateSelected: []; leaveWarning: [needed: boolean] }>();
 const messages = computed(() => config.messages);
 const copy = useReaderCopy();
 const page = usePage<ReaderPageProps>();
@@ -151,7 +151,7 @@ const celebration = ref<ReadingCelebrationPayload | null>(null);
 const notice = ref(session.uncertain ? messages.value.uncertain_error : '');
 const uncertain = ref(session.uncertain);
 const isScrolling = ref(false);
-const needsLeaveWarning = computed(() => saving.value || uncertain.value || Boolean(values.book_id || values.start_chapter || values.end_chapter || values.notes_text || values.date_read !== dates.value.today));
+const needsLeaveWarning = computed(() => saving.value || uncertain.value || hasReadingLogEdits(values, dates.value.today));
 
 watch(needsLeaveWarning, needed => emit('leaveWarning', needed), { immediate: true });
 let scrollTimer: ReturnType<typeof setTimeout> | undefined;

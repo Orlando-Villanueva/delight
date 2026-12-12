@@ -1,7 +1,7 @@
 import type { BibleBook, ReadingDates, ReadingErrors, ReadingErrorScopes, ReadingOutcome, ReadingSession, ReadingSnapshot, ReadingSuccess, ReadingSubmissionContext, ReadingValues } from './reading-log-types.ts';
 
 export function createReadingLogSession(snapshot: ReadingSnapshot): ReadingSession {
-    return { snapshot: { ...snapshot, values: { ...snapshot.values } }, pending: null, outcome: null, dateContext: null, dateTimeZone: null, submissionContext: null, uncertain: false };
+    return { snapshot: { ...snapshot, values: { ...snapshot.values } }, pending: null, outcome: null, dateContext: null, dateTimeZone: null, dateExplicitlySelected: false, submissionContext: null, uncertain: false };
 }
 
 export function updateReadingLogSnapshot(session: ReadingSession, snapshot: ReadingSnapshot) {
@@ -13,17 +13,30 @@ export function updateReadingLogDateContext(session: ReadingSession, dates: Read
     if (timeZone !== undefined) session.dateTimeZone = timeZone;
 }
 
+export function hasReadingLogEdits(values: ReadingValues, today?: string): boolean {
+    return Boolean(values.book_id || values.start_chapter || values.end_chapter || values.notes_text || (today && values.date_read !== today));
+}
+
+export function reconcileReadingLogDate(session: ReadingSession, dates: ReadingDates) {
+    if (session.pending || session.uncertain) return;
+
+    const { values } = session.snapshot;
+    const previousToday = session.dateContext?.today;
+    // Check for edits against the old calendar before its default becomes Yesterday.
+    const fresh = previousToday && !session.dateExplicitlySelected && !hasReadingLogEdits(values, previousToday);
+    if (fresh || ![dates.today, dates.yesterday].includes(values.date_read)) {
+        values.date_read = dates.today;
+        session.dateExplicitlySelected = false;
+    }
+}
+
 export function initializeReadingLogForm(session: ReadingSession, config: { dates: ReadingDates }) {
     const configIsNewer = session.dateContext && config.dates.today > session.dateContext.today;
     const dates = { ...(configIsNewer || !session.dateContext ? config.dates : session.dateContext) };
+    reconcileReadingLogDate(session, dates);
     updateReadingLogDateContext(session, dates);
-    const values = { ...session.snapshot.values };
-    if (!session.pending && !session.uncertain && ![dates.today, dates.yesterday].includes(values.date_read)) {
-        values.date_read = dates.today;
-        updateReadingLogSnapshot(session, { ...session.snapshot, values });
-    }
 
-    return { dates, values };
+    return { dates, values: { ...session.snapshot.values } };
 }
 
 export function setReadingLogUncertain(session: ReadingSession, uncertain: boolean) {
@@ -117,6 +130,7 @@ export function submitReadingLog(session: ReadingSession, values: ReadingValues,
                     throw new Error('Unrecognized reading response');
                 }
                 updateReadingLogDateContext(session, data.form.dates);
+                session.dateExplicitlySelected = false;
                 updateReadingLogSnapshot(session, { values: { ...data.form.values }, collection: 'old', notesOpen: false });
                 outcome = { kind: 'success', data, submission };
                 onSaved();
