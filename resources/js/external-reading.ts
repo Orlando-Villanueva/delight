@@ -18,7 +18,7 @@ export const externalCopy = {
     en: {
         help: 'Enter only reading you haven’t logged in Delight. These undated totals count toward lifetime progress and completion badges. They won’t change your history, streak or annual recap.',
         extended: 'Esther and Daniel have extra chapters in this collection. Enter totals for both ranges to count the whole book.',
-        shortcut: 'Whole Bible shortcut',
+        shortcut: 'Whole Bible shortcut', custom: 'Custom',
         effect: (count: number) => `Raise each of your ${count} included books to at least this total. Higher totals and partial chapters stay as entered. You can adjust each total before saving.`,
         apply: 'Apply to books', applied: 'Totals updated below. Review before saving.',
         totals: 'Book totals', total: 'Total', partial: 'Partial chapters', search: 'Find a book', empty: 'No matching books',
@@ -32,7 +32,7 @@ export const externalCopy = {
     fr: {
         help: 'Saisissez uniquement les lectures absentes du journal Delight. Ces totaux sans date comptent pour votre progression et vos badges. Ils ne changent ni votre historique, ni votre série, ni votre bilan annuel.',
         extended: 'Esther et Daniel ont des chapitres supplémentaires dans cette collection. Remplissez les deux plages pour compter le livre entier.',
-        shortcut: 'Raccourci pour la Bible entière',
+        shortcut: 'Raccourci pour la Bible entière', custom: 'Autre',
         effect: (count: number) => `Portez le total de chacun des ${count} livres inclus à ce minimum. Les totaux supérieurs et les chapitres partiels sont conservés. Vous pourrez ajuster chaque total avant de sauvegarder.`,
         apply: 'Appliquer aux livres', applied: 'Totaux mis à jour ci-dessous. Vérifiez-les avant de sauvegarder.',
         totals: 'Totaux par livre', total: 'Total', partial: 'Chapitres partiels', search: 'Rechercher un livre', empty: 'Aucun livre trouvé',

@@ -43,6 +43,8 @@
                         class="relative mt-1 h-6 w-11 shrink-0 rounded-full bg-gray-200 after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all peer-checked:bg-primary-600 peer-checked:after:translate-x-full peer-focus:ring-4 peer-focus:ring-primary-300 dark:bg-gray-700 dark:peer-focus:ring-primary-800"
                     ></span>
                 </label>
+                <p v-if="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical" role="status" class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ copy.saveCollection }}</p>
+                <Link v-else :href="page.props.reader.urls.externalReading" class="inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 underline underline-offset-4 dark:text-primary-300">{{ copy.managePastReading }}</Link>
                 </div>
                 <BrowserReminders :key="page.props.reader.locale" :config="push" :csrf-token="page.props.reader.csrfToken" @busy="deviceBusy = $event" />
                 <section aria-labelledby="reminder-schedule-title" class="border-t border-gray-200 pt-6 dark:border-gray-700">
@@ -107,7 +109,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { useLeaveWarning } from '@/useLeaveWarning';
 import BrowserReminders from '@/components/BrowserReminders.vue';
 import type { ReaderPageProps, SettingsProps } from '@/reader-types';

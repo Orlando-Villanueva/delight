@@ -8,10 +8,16 @@
         </header>
         <template v-if="!reviewing">
             <form class="rounded-xl border border-primary-200 bg-primary-50 p-4 sm:p-5 dark:border-primary-800 dark:bg-primary-900/20" @submit.prevent="apply">
-                <label for="whole" class="font-semibold">{{ copy.shortcut }}</label>
+                <h2 id="shortcut" class="font-semibold">{{ copy.shortcut }}</h2>
                 <p id="effect" class="my-2 text-sm leading-6">{{ copy.effect(bookCount) }}</p>
+                <fieldset aria-labelledby="shortcut" aria-describedby="effect" class="mb-3 grid grid-cols-4 gap-2 sm:hidden">
+                    <label v-for="option in options" :key="option" class="cursor-pointer">
+                        <input v-model="choice" type="radio" name="bible-total" :value="option" class="peer sr-only" @change="applied = false" />
+                        <span class="flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-sm font-semibold peer-checked:border-primary-600 peer-checked:bg-primary-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:peer-checked:bg-primary-600">{{ option === 'custom' ? copy.custom : option }}</span>
+                    </label>
+                </fieldset>
                 <div class="flex flex-wrap gap-2">
-                    <input id="whole" v-model="whole" type="number" min="1" :max="maxTotal" required inputmode="numeric" aria-describedby="effect" class="form-input w-24 rounded-lg" @input="applied = false" />
+                    <input id="whole" v-model="whole" type="number" min="1" :max="maxTotal" required inputmode="numeric" aria-labelledby="shortcut" aria-describedby="effect" class="form-input w-24 rounded-lg" :class="{ 'hidden sm:block': choice !== 'custom' }" @input="applied = false" />
                     <button class="min-h-11 rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700">{{ copy.apply }}</button>
                 </div>
                 <p role="status" class="mt-1 text-sm">{{ applied ? copy.applied : '' }}</p>
@@ -76,7 +82,17 @@ const rows = ref(Object.entries(sections).map(([key, section]) => ({
 const bookCount = rows.value.filter(row => row.section.start === 1).length;
 const query = ref('');
 const visible = computed(() => rows.value.filter(row => row.label.toLowerCase().includes(query.value.trim().toLowerCase())));
-const whole = ref(1);
+const options = [1, 2, 3, 'custom'] as const;
+const initial = Math.max(1, Math.min(...rows.value.map(row => row.total)));
+const choice = ref<number | 'custom'>(initial > 3 ? 'custom' : initial);
+const custom = ref<number | ''>(initial > 3 ? initial : '');
+const whole = computed({
+    get: () => choice.value === 'custom' ? custom.value : choice.value,
+    set: (value: number | '') => {
+        custom.value = value;
+        choice.value = 'custom';
+    },
+});
 const applied = ref(false);
 const reviewing = ref(false);
 const saving = ref(false);
@@ -87,6 +103,7 @@ const review = computed(() => rows.value.map(row => ({ ...row, ...entries.value[
     .filter(row => row.total || row.chapters.length || row.section.total || row.section.chapters.length));
 
 function apply() {
+    if (!whole.value) return;
     for (const row of rows.value) row.total = Math.max(row.total, whole.value);
     applied.value = true;
     query.value = '';
