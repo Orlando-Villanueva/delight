@@ -16,12 +16,14 @@
             <div class="flex items-center justify-between gap-3 text-sm"><p class="font-medium text-gray-700 dark:text-gray-200">{{ overallLabel }}</p><p class="font-semibold text-gray-900 dark:text-white">{{ formattedPercent }}</p></div>
             <div role="progressbar" :aria-label="overallLabel" :aria-valuenow="overallPercent" :aria-valuetext="formattedPercent" aria-valuemin="0" aria-valuemax="100" class="mt-2 h-2.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700"><div class="h-full rounded-full bg-primary-500 dark:bg-primary-400" :style="{ width: `${overallPercent}%` }"></div></div>
         </div>
-        <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 text-sm">
-            <p v-if="progress.bible_completions" class="text-gray-600 dark:text-gray-300">{{ copy.bibleCompleted(progress.bible_completions) }}</p>
-            <Link :href="page.props.reader.urls.externalReading" class="ml-auto inline-flex min-h-11 items-center rounded-lg border border-primary-300 bg-primary-50 px-3 font-semibold text-primary-800 hover:bg-primary-100 focus-visible:outline-2 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-200 dark:hover:bg-primary-900">
-                {{ progress.external_chapters ? copy.editPastReading : copy.addPastReading }}
-            </Link>
-        </div>
+        <p v-if="progress.bible_completions" class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ copy.bibleCompleted(progress.bible_completions) }}</p>
+        <details v-if="progress.external_chapters" class="mt-2 border-y border-gray-200 text-sm dark:border-gray-700">
+            <summary class="w-fit cursor-pointer py-3 font-medium text-gray-700 focus-visible:outline-2 dark:text-gray-200">{{ copy.readingSources }}</summary>
+            <div class="flex flex-wrap items-center justify-between gap-x-3 pb-2">
+                <p class="text-gray-600 dark:text-gray-300">{{ copy.sourcesHelp }}</p>
+                <Link :href="page.props.reader.urls.externalReading" class="inline-flex min-h-11 items-center font-medium text-primary-700 underline underline-offset-4 dark:text-primary-300">{{ copy.editPastReading }}</Link>
+            </div>
+        </details>
         <p class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-200">
             {{ sections.find(section => section.key === active)?.label }}<span v-if="current.testament_completions"> ×{{ current.testament_completions }}</span>
             · {{ copy.bookProgressLabel(current.next_completion_chapters, current.next_completion_target, current.testament_completions > 0) }}

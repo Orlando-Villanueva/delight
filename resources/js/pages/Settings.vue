@@ -26,25 +26,45 @@
                     <p v-if="form.errors.preferred_locale" id="preferred_locale-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ form.errors.preferred_locale }}</p>
                     </div>
                 </section>
-                <label class="flex min-h-11 items-start justify-between gap-6 border-t border-gray-200 pt-6 dark:border-gray-700">
-                    <span class="space-y-2">
-                        <span class="block text-lg font-semibold text-gray-900 dark:text-white">{{ copy.deuterocanonical }}</span>
-                        <span id="canon-help" class="block text-sm leading-6 text-gray-600 dark:text-gray-400">{{ copy.deuterocanonicalHelp }}</span>
-                    </span>
-                    <input
-                        v-model="form.include_deuterocanonical"
-                        type="checkbox"
-                        name="include_deuterocanonical"
-                        :aria-label="copy.includeDeuterocanonical"
-                        aria-describedby="canon-help"
-                        class="peer sr-only"
-                    />
-                    <span
-                        class="relative mt-1 h-6 w-11 shrink-0 rounded-full bg-gray-200 after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all peer-checked:bg-primary-600 peer-checked:after:translate-x-full peer-focus:ring-4 peer-focus:ring-primary-300 dark:bg-gray-700 dark:peer-focus:ring-primary-800"
-                    ></span>
-                </label>
-                <p v-if="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical" role="status" class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ copy.saveCollection }}</p>
-                <Link v-else :href="page.props.reader.urls.externalReading" class="inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 underline underline-offset-4 dark:text-primary-300">{{ copy.managePastReading }}</Link>
+                <section id="reading" aria-labelledby="reading-title" class="border-t border-gray-200 pt-5 dark:border-gray-700">
+                    <h2 id="reading-title" class="mb-3 text-lg font-semibold">{{ copy.readingGroup }}</h2>
+                    <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+                        <details class="px-4" :open="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical">
+                            <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 focus-visible:outline-2">
+                                <ReadingActionIcon icon="book" />
+                                <span><span class="block font-semibold">{{ copy.bibleCollection }}</span>
+                                    <span class="block text-sm text-gray-600 dark:text-gray-300">{{ copy.selectedBooks(form.include_deuterocanonical ? 73 : 66) }}</span>
+                                </span>
+                                <span aria-hidden="true" class="ml-auto text-xl">⌄</span>
+                            </summary>
+                            <label class="flex min-h-11 items-start justify-between gap-4 py-3">
+                                <span class="space-y-2">
+                                    <span class="block text-sm font-semibold text-gray-900 dark:text-white">{{ copy.deuterocanonical }}</span>
+                                    <span id="canon-help" class="block text-sm leading-6 text-gray-600 dark:text-gray-400">{{ copy.deuterocanonicalHelp }}</span>
+                                </span>
+                                <input
+                                    v-model="form.include_deuterocanonical"
+                                    type="checkbox"
+                                    name="include_deuterocanonical"
+                                    :aria-label="copy.includeDeuterocanonical"
+                                    aria-describedby="canon-help"
+                                    class="peer sr-only"
+                                />
+                                <span
+                                    class="relative mt-1 h-6 w-11 shrink-0 rounded-full bg-gray-200 after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all peer-checked:bg-primary-600 peer-checked:after:translate-x-full peer-focus:ring-4 peer-focus:ring-primary-300 dark:bg-gray-700 dark:peer-focus:ring-primary-800"
+                                ></span>
+                            </label>
+                        </details>
+                        <p v-if="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical" role="status" class="p-4 text-sm text-gray-600 dark:text-gray-300">{{ copy.saveCollection }}</p>
+                        <Link v-else :href="page.props.reader.urls.externalReading" class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-gray-50 focus-visible:outline-2 dark:hover:bg-gray-700">
+                            <ReadingActionIcon icon="history" />
+                            <span><span class="block font-semibold">{{ copy.externalReading }}</span>
+                                <span class="block text-sm text-gray-600 dark:text-gray-300">{{ copy.pastReadingHelp }}</span>
+                            </span>
+                            <span aria-hidden="true" class="ml-auto text-xl">›</span>
+                        </Link>
+                    </div>
+                </section>
                 </div>
                 <BrowserReminders :key="page.props.reader.locale" :config="push" :csrf-token="page.props.reader.csrfToken" @busy="deviceBusy = $event" />
                 <section aria-labelledby="reminder-schedule-title" class="border-t border-gray-200 pt-6 dark:border-gray-700">
@@ -111,6 +131,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { useLeaveWarning } from '@/useLeaveWarning';
+import ReadingActionIcon from '@/components/ReadingActionIcon.vue';
 import BrowserReminders from '@/components/BrowserReminders.vue';
 import type { ReaderPageProps, SettingsProps } from '@/reader-types';
 import { useReaderCopy } from '@/reader-copy';

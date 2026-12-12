@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseChapters } from '../resources/js/external-reading.ts';
+import { applyWholeBibleMinimum, parseChapters } from '../resources/js/external-reading.ts';
 
 const psalms = { name: 'Psalms', start: 1, end: 150, total: 0, chapters: [] };
 
@@ -14,4 +14,18 @@ test('invalid or hidden chapters cannot silently disappear during review', () =>
         assert.equal(parseChapters(input, psalms), null);
     }
     assert.equal(parseChapters('12-13', { ...psalms, start: 13, end: 14 }), null);
+});
+
+test('changing a shortcut draft replaces its minimum without adding to manual or saved totals', () => {
+    const rows = [
+        { baseline: 0, total: 0, input: '1–3, 23' },
+        { baseline: 5, total: 5, input: '' },
+        { baseline: 8, total: 8, input: '' },
+    ];
+    applyWholeBibleMinimum(rows, 7);
+    assert.deepEqual(rows.map(row => row.total), [7, 7, 8]);
+    applyWholeBibleMinimum(rows, 2);
+    applyWholeBibleMinimum(rows, 2);
+    assert.deepEqual(rows.map(row => row.total), [2, 5, 8]);
+    assert.equal(rows[0].input, '1–3, 23');
 });
