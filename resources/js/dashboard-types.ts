@@ -23,8 +23,9 @@ export type BookProgress = {
     completed_count: number; next_completion_chapters: number; next_completion_missing_chapters: number[];
     next_completion_progress_percent: number; status: 'completed' | 'in-progress' | 'not-started';
 };
-export type TestamentProgress = { processed_books: BookProgress[]; completed_books: number; in_progress_books: number; not_started_books: number };
+export type TestamentProgress = { testament_completions: number; next_completion_chapters: number; next_completion_target: number; processed_books: BookProgress[]; completed_books: number; in_progress_books: number; not_started_books: number };
 export type BibleProgress = {
+    external_chapters: number;
     bible_completions: number; first_coverage_percent: number; next_completion_progress_percent: number;
     old_testament: TestamentProgress; new_testament: TestamentProgress; deuterocanonical: TestamentProgress | null;
 };

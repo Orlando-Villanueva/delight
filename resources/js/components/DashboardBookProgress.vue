@@ -13,9 +13,17 @@
             </fieldset>
         </div>
         <div class="mt-4">
-            <div class="flex items-center justify-between gap-3 text-sm"><p class="font-medium text-gray-700 dark:text-gray-200">{{ overallLabel }}</p><p class="font-semibold text-gray-900 dark:text-white">{{ formattedPercent }}</p></div>
+            <div class="flex items-center justify-between gap-3 text-sm"><p class="font-medium text-gray-700 dark:text-gray-200"><span v-if="progress.bible_completions">{{ copy.bibleCompleted(progress.bible_completions) }} · </span>{{ overallLabel }}</p><p class="font-semibold text-gray-900 dark:text-white">{{ formattedPercent }}</p></div>
             <div role="progressbar" :aria-label="overallLabel" :aria-valuenow="overallPercent" :aria-valuetext="formattedPercent" aria-valuemin="0" aria-valuemax="100" class="mt-2 h-2.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700"><div class="h-full rounded-full bg-primary-500 dark:bg-primary-400" :style="{ width: `${overallPercent}%` }"></div></div>
         </div>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 text-sm">
+            <p v-if="progress.external_chapters" class="text-gray-600 dark:text-gray-300">{{ copy.externalIncluded(progress.external_chapters) }}</p>
+            <Link :href="page.props.reader.urls.externalReading" class="inline-flex min-h-11 items-center font-medium text-primary-700 underline underline-offset-4 dark:text-primary-300">{{ copy.externalReading }}</Link>
+        </div>
+        <p class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+            {{ sections.find(section => section.key === active)?.label }}<span v-if="current.testament_completions"> ×{{ current.testament_completions }}</span>
+            · {{ copy.bookProgressLabel(current.next_completion_chapters, current.next_completion_target, current.testament_completions > 0) }}
+        </p>
         <div role="group" :aria-label="copy.bookStatusCounts" class="my-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-gray-400">
             <span class="inline-flex items-center gap-2"><span aria-hidden="true" class="size-2 rounded-full bg-success-500"></span>{{ current.completed_books }} {{ copy.completedBooks }}</span>
             <span class="inline-flex items-center gap-2"><span aria-hidden="true" class="size-2 rounded-full bg-primary-500"></span>{{ current.in_progress_books }} {{ copy.inProgressBooks }}</span>
@@ -35,7 +43,7 @@
 
 <script setup lang="ts">
 import { computed, toRef, unref, watch } from 'vue';
-import { usePage, useRemember } from '@inertiajs/vue3';
+import { Link, usePage, useRemember } from '@inertiajs/vue3';
 import { bookDetails, ordinal } from '@/dashboard-helpers';
 import { useReaderCopy } from '@/reader-copy';
 import type { ReaderPageProps } from '@/reader-types';
