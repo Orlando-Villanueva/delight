@@ -1,6 +1,6 @@
 <template>
     <div class="mx-auto max-w-[44rem] space-y-4 sm:space-y-5 text-gray-900 dark:text-white">
-        <Head :title="readerCopy.externalReading" />
+        <Head><title>{{ readerCopy.externalReading }}</title></Head>
         <header>
             <Link :href="returnToWelcome ? reader.urls.dashboard : reader.urls.settings + '#reading'" class="inline-flex min-h-11 items-center text-sm text-primary-700 hover:underline dark:text-primary-300"><span aria-hidden="true" class="mr-1">←</span>{{ returnToWelcome ? copy.welcome : readerCopy.settingsTitle }}</Link>
             <h1 ref="title" tabindex="-1" class="text-2xl font-bold outline-none">{{ reviewing ? copy.confirm : readerCopy.externalReading }}</h1>
@@ -95,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { applyWholeBibleMinimum, externalCopy, parseChapters, type Section } from '@/external-reading';
 import ReadingActionIcon from '@/components/ReadingActionIcon.vue';
@@ -131,7 +131,11 @@ const entries = ref<Record<string, { total: number; chapters: number[] }>>({});
 const review = computed(() => rows.value.map(row => ({ ...row, ...entries.value[row.key] }))
     .filter(row => row.total || row.chapters.length || row.section.total || row.section.chapters.length));
 
-useLeaveWarning(() => !saving.value && rows.value.some(row => row.total !== row.section.total || row.input !== row.section.chapters.join(', ')), copy.discard);
+let active = true;
+let saved = false;
+onBeforeUnmount(() => { active = false; });
+
+useLeaveWarning(() => !saved && rows.value.some(row => row.total !== row.section.total || row.input !== row.section.chapters.join(', ')), copy.discard);
 
 function apply() {
     if (!whole.value) return;
@@ -171,14 +175,21 @@ async function save() {
             method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': reader.csrfToken },
             body: JSON.stringify({ revision, entries: entries.value }),
         });
+        if (!active) return;
+        if (response.redirected || [401, 419].includes(response.status)) {
+            error.value = copy.expired;
+            return;
+        }
         if (response.status === 204) {
+            saved = true;
             window.location.replace(returnToWelcome ? reader.urls.dashboard : reader.urls.dashboard + '#book-progress');
             return;
         }
         error.value = response.status === 422 ? (await response.json()).message : copy.error;
     } catch {
         error.value = copy.error;
+    } finally {
+        if (active && !saved) saving.value = false;
     }
-    saving.value = false;
 }
 </script>

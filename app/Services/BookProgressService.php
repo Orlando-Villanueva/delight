@@ -10,6 +10,28 @@ class BookProgressService
 {
     public function __construct(private BibleReferenceService $bibleReferenceService, private ExternalReadingService $external) {}
 
+    /** @return Collection<string, int> */
+    public function externalOccurrences(User $user): Collection
+    {
+        $saved = $this->external->saved($user);
+        $counts = collect();
+        if (! $saved) {
+            return $counts;
+        }
+
+        foreach ($this->external->sections($user, $saved) as $key => $section) {
+            [$bookId] = explode(':', $key);
+            foreach (range($section['start'], $section['end']) as $chapter) {
+                $amount = $section['total'] + (int) in_array($chapter, $section['chapters'], true);
+                if ($amount > 0) {
+                    $counts->put($this->chapterKey((int) $bookId, $chapter), $amount);
+                }
+            }
+        }
+
+        return $counts;
+    }
+
     /**
      * Determine first-coverage and lifetime completion progress for the user's included Bible.
      *
@@ -34,18 +56,10 @@ class BookProgressService
             : collect();
         $books = $oldTestamentBooks->concat($newTestamentBooks)->concat($deuterocanonicalBooks)->values();
         $occurrences = $this->chapterOccurrences($user, $books);
-        $externalChapters = 0;
-        $saved = $this->external->saved($user);
-        if ($saved) {
-            foreach ($this->external->sections($user, $saved) as $key => $section) {
-                [$bookId] = explode(':', $key);
-                foreach (range($section['start'], $section['end']) as $chapter) {
-                    $amount = $section['total'] + (int) in_array($chapter, $section['chapters'], true);
-                    $chapterKey = $this->chapterKey((int) $bookId, $chapter);
-                    $occurrences->put($chapterKey, $occurrences->get($chapterKey, 0) + $amount);
-                    $externalChapters += $amount;
-                }
-            }
+        $external = $this->externalOccurrences($user);
+        $externalChapters = $external->sum();
+        foreach ($external as $key => $amount) {
+            $occurrences->put($key, $occurrences->get($key, 0) + $amount);
         }
 
         $testaments = [

@@ -4,6 +4,7 @@ use App\Models\ReadingLog;
 use App\Models\User;
 use App\Services\AchievementService;
 use App\Services\AnnualRecapService;
+use App\Services\BibleReferenceService;
 use Illuminate\Support\Arr;
 
 function externalForm(User $user): array
@@ -163,4 +164,38 @@ it('keeps welcome and the first dated reading available after saving past readin
         ->assertJsonPath('bookProgress.old_testament.processed_books.0.next_completion_chapters', 1);
     $this->get(route('external-reading.edit'))
         ->assertInertia(fn ($page) => $page->where('returnToWelcome', false));
+});
+
+it('dates later logged book, testament and Bible passes without redating past reading', function () {
+    $user = User::factory()->create();
+    $data = externalForm($user);
+    foreach (array_keys($data['entries']) as $key) {
+        $data['entries'][$key]['total'] = 1;
+    }
+    $data['entries']['8:1']['chapters'] = [1];
+    $this->putJson(route('external-reading.update'), $data)->assertNoContent();
+
+    $logs = [];
+    foreach (app(BibleReferenceService::class)->listBibleBooks(includeDeuterocanonical: false) as $book) {
+        foreach (range(1, $book['chapters']) as $chapter) {
+            $logs[] = [
+                'user_id' => $user->id, 'book_id' => $book['id'], 'chapter' => $chapter,
+                'passage_text' => $book['name'].' '.$chapter,
+                'date_read' => $book['id'] === 8 && $chapter === 4 ? '2026-02-02' : '2026-02-01',
+            ];
+        }
+    }
+    foreach (array_chunk($logs, 100) as $chunk) {
+        ReadingLog::insert($chunk);
+    }
+    $service = app(AchievementService::class);
+    $service->evaluateAndAward($user);
+    $service->evaluateAndAward($user, reconcileExistingCompletionDates: true);
+
+    foreach (['book:8', 'testament:old', 'bible:canonical'] as $prefix) {
+        $awards = $user->achievements()->where('context_key', 'like', $prefix.'%')->orderBy('id')->get();
+        expect($awards)->toHaveCount(2)
+            ->and($awards->first()->completed_on)->toBeNull()
+            ->and($awards->last()->completed_on?->toDateString())->toBe('2026-02-02');
+    }
 });

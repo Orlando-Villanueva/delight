@@ -9,7 +9,7 @@ export function parseChapters(input: string, section: Section): number[] | null 
     if (!input.trim()) return [];
     const chapters = new Set<number>();
     for (const segment of input.split(',')) {
-        const match = segment.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+        const match = /^(\d+)(?:\s*[-–]\s*(\d+))?$/.exec(segment.trim());
         if (!match) return null;
         const start = Number(match[1]);
         const end = Number(match[2] ?? match[1]);
@@ -37,6 +37,7 @@ export const externalCopy = {
         review: 'Review totals', confirm: 'Review past reading', save: 'Save totals', edit: 'Keep editing',
         warning: 'These values replace your saved totals for the included books. Earned badges remain even if you lower a total.',
         invalid: 'Check the chapter numbers. For a complete range, increase the total and clear the chapters.',
+        expired: 'Your session expired. Copy your totals and chapters before reloading to sign in again. Reloading clears this draft.',
         error: 'Couldn’t confirm the save. Your entries are still here. Please retry.',
         none: 'No external readings for the included books.', removed: 'Removed',
     },
@@ -57,6 +58,7 @@ export const externalCopy = {
         review: 'Vérifier les totaux', confirm: 'Vérifier les lectures hors de Delight', save: 'Enregistrer les totaux', edit: 'Modifier',
         warning: 'Ces valeurs remplacent les totaux des livres inclus. Les badges acquis restent même si vous réduisez un total.',
         invalid: 'Vérifiez les chapitres. Pour une plage complète, augmentez le total et effacez les chapitres.',
+        expired: 'Votre session a expiré. Copiez vos totaux et vos chapitres avant de recharger la page pour vous reconnecter. Le brouillon sera effacé.',
         error: 'Enregistrement non confirmé. Vos saisies sont conservées. Veuillez réessayer.',
         none: 'Aucune lecture externe pour les livres inclus.', removed: 'Supprimé',
     },

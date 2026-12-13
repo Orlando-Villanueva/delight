@@ -135,14 +135,22 @@ const en = {
     selectAll: 'Select all', deselectAll: 'Deselect all',
     modified: 'Modified', changedSettings: (count: number) => `${count} ${count === 1 ? 'setting' : 'settings'} changed`,
     today: 'today', futureDate: 'future date', loggedChapterCount: (count: number) => `${count} ${count === 1 ? 'chapter' : 'chapters'} logged`,
-    bibleCompleted: (count: number) => count === 1 ? 'Completed once' : count === 2 ? 'Completed twice' : `Completed ${count} times`,
+    bibleCompleted: (count: number) => {
+        if (count === 1) return 'Completed once';
+        if (count === 2) return 'Completed twice';
+        return `Completed ${count} times`;
+    },
     editPastReading: 'Edit past reading', pastReadingHelp: 'Add or edit books and chapters',
     readingSources: 'Reading sources', sourcesHelp: 'Lifetime progress combines dated logs and undated past reading.',
     readingGroup: 'Reading', bibleCollection: 'Bible collection', selectedBooks: (count: number) => `${count} books selected`,
     saveCollection: 'Save your book selection before managing past reading.',
     includesExternal: 'Includes undated readings',
     externalReading: 'Past reading',
-    percent: 'percent', firstBibleRead: 'First Bible read', ordinalBibleRead: (number: string) => `${number === '2nd' ? 'Second' : number === '3rd' ? 'Third' : number} Bible read`,
+    percent: 'percent', firstBibleRead: 'First Bible read', ordinalBibleRead: (number: string) => {
+        if (number === '2nd') return 'Second Bible read';
+        if (number === '3rd') return 'Third Bible read';
+        return `${number} Bible read`;
+    },
     completedBooks: 'completed', inProgressBooks: 'in progress', notStartedBooks: 'not started',
     toNext: 'to next', percentRead: 'read', goalPercent: 'Goal', bestStreak: 'Best streak', readingDaysGoal: 'reading days · Goal',
     noTrophies: 'No trophies yet', firstAchievementHint: 'Your first achievement appears here after you log a reading.',

@@ -55,7 +55,7 @@
                                 ></span>
                             </label>
                         </details>
-                        <p v-if="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical" role="status" class="p-4 text-sm text-gray-600 dark:text-gray-300">{{ copy.saveCollection }}</p>
+                        <output v-if="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical" class="block p-4 text-sm text-gray-600 dark:text-gray-300">{{ copy.saveCollection }}</output>
                         <Link v-else :href="page.props.reader.urls.externalReading" class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-gray-50 focus-visible:outline-2 dark:hover:bg-gray-700">
                             <ReadingActionIcon icon="history" />
                             <span><span class="block font-semibold">{{ copy.externalReading }}</span>
