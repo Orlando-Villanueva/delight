@@ -1,7 +1,7 @@
 <template>
-    <ReaderDialog labelledby="onboarding-title" :dismissible="false" :busy="busy" initial-focus="[data-first-reading]" size="lg">
+    <ReaderDialog labelledby="onboarding-title" :dismissible="false" :busy="busy" initial-focus="#onboarding-title" size="lg">
         <div class="space-y-5 p-6 sm:p-8">
-            <header class="text-center"><h2 id="onboarding-title" class="text-2xl font-bold">{{ copy.welcome }}</h2><p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">{{ copy.welcomeText }}</p></header>
+            <header class="text-center"><h2 id="onboarding-title" tabindex="-1" class="text-2xl font-bold outline-none">{{ copy.welcome }}</h2><p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">{{ copy.welcomeText }}</p></header>
             <Link data-first-reading :href="logUrl" class="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-accent-500 px-5 py-3 text-center font-semibold text-gray-950 hover:bg-accent-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500">{{ copy.firstReading }}</Link>
             <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 text-sm font-medium dark:divide-gray-700 dark:border-gray-700">
                 <a :href="onboarding.plansUrl" :class="actionClass">

@@ -259,3 +259,21 @@ it('keeps onboarding server actions available to the client', function () {
             ->where('onboarding.dismissUrl', route('onboarding.dismiss'))
             ->where('onboarding.remindUrl', route('onboarding.remind')));
 });
+
+it('preserves welcome eligibility whether login starts directly or from settings', function (bool $deepLink) {
+    $user = User::factory()->create();
+
+    if ($deepLink) {
+        $this->get('/settings')->assertRedirect('/login')->assertSessionHas('url.intended', url('/settings'));
+    }
+
+    $this->get('/login')->assertOk();
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect($deepLink ? '/settings' : '/dashboard');
+    $this->assertAuthenticatedAs($user);
+
+    if ($deepLink) {
+        $this->get('/settings')->assertOk();
+    }
+    $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('onboarding.show', true));
+})->with(['direct login' => false, 'settings deep link' => true]);
