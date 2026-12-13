@@ -67,10 +67,7 @@
                         <input :id="row.key" v-model="row.total" @change="row.baseline = row.total" type="number" min="0" :max="maxTotal" inputmode="numeric" :aria-label="row.label + ' · ' + copy.total" class="form-input w-24 rounded-lg" />
                     </label>
                 </div>
-                <details v-if="row.section.end > row.section.start" :open="!!row.input">
-                    <summary class="w-fit cursor-pointer py-2 text-sm text-primary-700 dark:text-primary-300">{{ copy.partial }}</summary>
-                    <input v-model="row.input" type="text" maxlength="800" :placeholder="row.section.start + '–' + row.section.end" :aria-label="row.label + ' · ' + copy.partial" class="form-input w-full rounded-lg" />
-                </details>
+                <PartialChapters v-if="row.section.end > row.section.start" v-model="row.input" :section="row.section" :label="row.label" :copy="copy" />
             </div>
         </section>
         <section v-else class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
@@ -83,7 +80,7 @@
                 </li>
             </ul>
         </section>
-        <footer v-if="step !== 'start'" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+        <footer v-if="step !== 'start'" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
             <p v-if="error" role="alert" class="mb-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
             <div class="flex flex-wrap justify-end gap-2">
                 <Link v-if="returnToWelcome && !reviewing" :href="reader.urls.dashboard" class="mr-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
@@ -98,6 +95,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { applyWholeBibleMinimum, externalCopy, parseChapters, type Section } from '@/external-reading';
+import PartialChapters from '@/components/PartialChapters.vue';
 import ReadingActionIcon from '@/components/ReadingActionIcon.vue';
 import { useLeaveWarning } from '@/useLeaveWarning';
 import { useReaderCopy } from '@/reader-copy';

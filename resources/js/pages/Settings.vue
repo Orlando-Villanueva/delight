@@ -8,7 +8,7 @@
         <form
             ref="element"
             :aria-busy="form.processing"
-            class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+            class="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800"
             @submit.prevent="save"
         >
             <fieldset :disabled="form.processing || deviceBusy" class="space-y-6">
@@ -29,13 +29,15 @@
                 <section id="reading" aria-labelledby="reading-title" class="border-t border-gray-200 pt-5 text-gray-900 dark:border-gray-700 dark:text-white">
                     <h2 id="reading-title" class="mb-3 text-lg font-semibold">{{ copy.readingGroup }}</h2>
                     <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
-                        <details class="px-4" :open="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical">
+                        <details class="group px-4">
                             <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 focus-visible:outline-2">
                                 <ReadingActionIcon icon="book" />
                                 <span><span class="block font-semibold">{{ copy.bibleCollection }}</span>
                                     <span class="block text-sm text-gray-600 dark:text-gray-400">{{ copy.selectedBooks(form.include_deuterocanonical ? 73 : 66) }}</span>
                                 </span>
-                                <span aria-hidden="true" class="ml-auto text-xl">⌄</span>
+                                <svg aria-hidden="true" viewBox="0 0 20 20" class="ml-auto size-5 shrink-0 group-open:rotate-180 motion-safe:transition-transform">
+                                    <path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" />
+                                </svg>
                             </summary>
                             <label class="flex min-h-11 items-start justify-between gap-4 py-3">
                                 <span class="space-y-2">
@@ -55,14 +57,18 @@
                                 ></span>
                             </label>
                         </details>
-                        <output v-if="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical" class="block p-4 text-sm text-gray-600 dark:text-gray-400">{{ copy.saveCollection }}</output>
-                        <Link v-else :href="page.props.reader.urls.externalReading" class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-gray-50 focus-visible:outline-2 dark:hover:bg-gray-700">
+                        <component :is="collectionChanged ? 'div' : Link"
+                            :href="collectionChanged ? undefined : page.props.reader.urls.externalReading"
+                            :aria-disabled="collectionChanged || undefined"
+                            :class="collectionChanged ? 'cursor-not-allowed bg-gray-50 dark:bg-gray-900' : 'hover:bg-gray-50 dark:hover:bg-gray-700'"
+                            class="flex min-h-14 items-center gap-3 rounded-b-xl px-4 py-3 focus-visible:outline-2">
                             <ReadingActionIcon icon="history" />
                             <span><span class="block font-semibold">{{ copy.externalReading }}</span>
-                                <span class="block text-sm text-gray-600 dark:text-gray-400">{{ copy.pastReadingHelp }}</span>
+                                <output v-if="collectionChanged" class="block text-sm text-gray-600 dark:text-gray-400">{{ copy.saveCollection }}</output>
+                                <span v-else class="block text-sm text-gray-600 dark:text-gray-400">{{ copy.pastReadingHelp }}</span>
                             </span>
-                            <span aria-hidden="true" class="ml-auto text-xl">›</span>
-                        </Link>
+                            <span v-if="!collectionChanged" aria-hidden="true" class="ml-auto text-xl">›</span>
+                        </component>
                     </div>
                 </section>
                 </div>
@@ -142,6 +148,7 @@ const page = usePage<ReaderPageProps>();
 const copy = useReaderCopy();
 const form = useForm({ ...props.values });
 const confirmedValues = ref({ ...props.values });
+const collectionChanged = computed(() => form.include_deuterocanonical !== confirmedValues.value.include_deuterocanonical);
 
 watch(() => props.values, (confirmed) => {
     if (form.processing) return;
