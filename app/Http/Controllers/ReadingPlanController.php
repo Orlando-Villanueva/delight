@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Enums\OnboardingStep;
 use App\Http\Requests\SubscribeReadingPlanRequest;
-use App\Models\ReadingLog;
 use App\Models\ReadingPlan;
 use App\Models\ReadingPlanSubscription;
 use App\Models\User;
@@ -160,7 +159,11 @@ class ReadingPlanController extends Controller
             'chapter' => $validated['chapter'],
         ];
 
-        if ($reading && $reading['all_completed']) {
+        $planned = collect($reading['chapters'])
+            ->where('book_id', $chapter['book_id'])
+            ->firstWhere('chapter', $chapter['chapter']);
+
+        if (! $planned || $planned['completed']) {
             return response()->json(['error' => __('reader.errors.day_complete')], 409);
         }
 
@@ -210,11 +213,11 @@ class ReadingPlanController extends Controller
         ['user' => $user, 'subscription' => $subscription, 'dayNumber' => $dayNumber, 'reading' => $reading] = $result;
 
         $chapters = $reading['chapters'] ?? [];
-        $unlinkedKeys = $this->getUnlinkedTodayChapterKeys($user, $subscription->id, $chapters);
+        $unlinkedKeys = $this->planService->getUnlinkedTodayChapterKeys($user, $subscription->id, $chapters);
 
         if (! empty($unlinkedKeys)) {
             $chaptersToApply = array_values(array_filter($chapters, function ($chapter) use ($unlinkedKeys) {
-                return in_array($chapter['book_id'].'-'.$chapter['chapter'], $unlinkedKeys, true);
+                return ! $chapter['completed'] && in_array($chapter['book_id'].'-'.$chapter['chapter'], $unlinkedKeys, true);
             }));
 
             if (! empty($chaptersToApply)) {
@@ -394,7 +397,7 @@ class ReadingPlanController extends Controller
         if ($reading && ! $isBeforeTracking) {
             $chapters = $reading['chapters'] ?? [];
             $unlinkedTodayTotal = count($chapters);
-            $unlinkedTodayChapterKeys = $this->getUnlinkedTodayChapterKeys($subscription->user, $subscription->id, $chapters);
+            $unlinkedTodayChapterKeys = $this->planService->getUnlinkedTodayChapterKeys($subscription->user, $subscription->id, $chapters);
         }
 
         // Check if there's another active plan (not this one)
@@ -425,41 +428,6 @@ class ReadingPlanController extends Controller
     }
 
     /**
-     * Get today's unlinked chapter keys for the provided plan chapters.
-     *
-     * Finds reading logs from today that match the given chapters but are NOT
-     * yet linked to the specified subscription (they may be linked to other
-     * subscriptions or completely unlinked).
-     *
-     * @return array<int, string>
-     */
-    private function getUnlinkedTodayChapterKeys(User $user, int $subscriptionId, array $chapters): array
-    {
-        if (empty($chapters)) {
-            return [];
-        }
-
-        $query = ReadingLog::where('user_id', $user->id)
-            ->whereDate('date_read', $this->readingCalendar->todayFor($user)->toMutable())
-            ->whereDoesntHave('planCompletions', function ($query) use ($subscriptionId) {
-                $query->where('reading_plan_subscription_id', $subscriptionId);
-            })
-            ->where(function ($query) use ($chapters) {
-                foreach ($chapters as $chapter) {
-                    $query->orWhere(function ($query) use ($chapter) {
-                        $query->where('book_id', $chapter['book_id'])
-                            ->where('chapter', $chapter['chapter']);
-                    });
-                }
-            })
-            ->select(['book_id', 'chapter'])
-            ->distinct()
-            ->get();
-
-        return $query->map(fn ($log) => $log->book_id.'-'.$log->chapter)->unique()->values()->toArray();
-    }
-
-    /**
      * @return array{
      *     plans: list<array<string, mixed>>,
      *     hasActivePlan: bool,
@@ -468,12 +436,7 @@ class ReadingPlanController extends Controller
      */
     private function catalogueProps(User $user): array
     {
-        $plans = ReadingPlan::active()->availableTo($user)->get();
-        $subscriptions = $user->readingPlanSubscriptions()
-            ->whereIn('reading_plan_id', $plans->pluck('id'))
-            ->with(['plan', 'dayCompletions.readingLog:id,book_id,chapter'])
-            ->get()
-            ->keyBy('reading_plan_id');
+        [$plans, $subscriptions] = $this->planService->catalogue($user);
 
         return [
             'plans' => $plans->map(function (ReadingPlan $plan) use ($subscriptions, $user): array {

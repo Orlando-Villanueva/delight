@@ -24,6 +24,7 @@ use App\Http\Controllers\SitemapController;
 use App\Http\Middleware\EnsureAdminOrAnalyticsToken;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EstablishReadingTimezone;
+use App\Http\Middleware\SerializePlanWrites;
 use App\Models\AnnualRecapMetric;
 use App\Services\AnnualRecapService;
 use Illuminate\Http\Request;
@@ -180,9 +181,6 @@ Route::middleware(['auth', EstablishReadingTimezone::class])->group(function () 
         ->name('push.preferences.update');
     // Reading Plans
     Route::get('/plans', [ReadingPlanController::class, 'index'])->name('plans.index');
-    Route::post('/plans/{plan:slug}/subscribe', [ReadingPlanController::class, 'subscribe'])->name('plans.subscribe');
-    Route::delete('/plans/{plan:slug}/unsubscribe', [ReadingPlanController::class, 'unsubscribe'])->name('plans.unsubscribe');
-
     // Legacy redirect for bookmarks
     Route::get('/plans/today', function () {
         $user = auth()->user();
@@ -196,11 +194,15 @@ Route::middleware(['auth', EstablishReadingTimezone::class])->group(function () 
     });
 
     Route::get('/plans/{plan:slug}/today', [ReadingPlanController::class, 'today'])->name('plans.today');
-    Route::post('/plans/{plan:slug}/log-chapter', [ReadingPlanController::class, 'logChapter'])->name('plans.logChapter');
-    Route::post('/plans/{plan:slug}/log-all', [ReadingPlanController::class, 'logAll'])->name('plans.logAll');
-    Route::post('/plans/{plan:slug}/apply-readings', [ReadingPlanController::class, 'applyTodaysReadings'])
-        ->name('plans.applyTodaysReadings');
-    Route::post('/plans/{plan:slug}/activate', [ReadingPlanController::class, 'activate'])->name('plans.activate');
+    Route::middleware(SerializePlanWrites::class)->group(function (): void {
+        Route::post('/plans/{plan:slug}/subscribe', [ReadingPlanController::class, 'subscribe'])->name('plans.subscribe');
+        Route::delete('/plans/{plan:slug}/unsubscribe', [ReadingPlanController::class, 'unsubscribe'])->name('plans.unsubscribe');
+        Route::post('/plans/{plan:slug}/log-chapter', [ReadingPlanController::class, 'logChapter'])->name('plans.logChapter');
+        Route::post('/plans/{plan:slug}/log-all', [ReadingPlanController::class, 'logAll'])->name('plans.logAll');
+        Route::post('/plans/{plan:slug}/apply-readings', [ReadingPlanController::class, 'applyTodaysReadings'])
+            ->name('plans.applyTodaysReadings');
+        Route::post('/plans/{plan:slug}/activate', [ReadingPlanController::class, 'activate'])->name('plans.activate');
+    });
 
     // Onboarding
     Route::post('/onboarding/dismiss', [OnboardingController::class, 'dismiss'])

@@ -7,6 +7,7 @@ describe('bottom navigation icons', () => {
     expect(bottomNavigationIcons).toEqual({
       home: 'chart-line',
       log: 'plus',
+      plans: 'book-open-page-variant',
       history: 'history',
     });
 
