@@ -7,9 +7,9 @@
                 <a :href="onboarding.plansUrl" :class="actionClass">
                     <ReadingActionIcon icon="plan" />{{ copy.startReadingPlan }}<span aria-hidden="true" class="ml-auto text-xl">›</span>
                 </a>
-                <Link :href="pastReadingUrl" :class="actionClass">
+                <a :href="pastReadingUrl + '?from=welcome'" :class="actionClass">
                     <ReadingActionIcon icon="book" />{{ hasPastReading ? copy.editPastReading : copy.bringProgress }}<span aria-hidden="true" class="ml-auto text-xl">›</span>
-                </Link>
+                </a>
                 <button v-if="onboarding.canRemind" type="button" :disabled="busy || uncertain" :class="actionClass" class="text-left disabled:opacity-50" @click="remind">
                     <ReadingActionIcon icon="bell" />{{ busy ? copy.onboardingReminder.scheduling : copy.onboardingReminder.remind }}<span aria-hidden="true" class="ml-auto text-xl">›</span>
                 </button>

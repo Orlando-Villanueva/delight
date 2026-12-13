@@ -2,11 +2,26 @@
     <div class="mx-auto max-w-[44rem] space-y-4 sm:space-y-5 text-gray-900 dark:text-white">
         <Head><title>{{ readerCopy.externalReading }}</title></Head>
         <header>
-            <Link :href="returnToWelcome ? reader.urls.dashboard : reader.urls.settings + '#reading'" class="inline-flex min-h-11 items-center text-sm text-primary-700 hover:underline dark:text-primary-300"><span aria-hidden="true" class="mr-1">←</span>{{ returnToWelcome ? copy.welcome : readerCopy.settingsTitle }}</Link>
+            <Link :replace="returnToWelcome" :href="returnToWelcome ? reader.urls.dashboard : reader.urls.settings + '#reading'" class="inline-flex min-h-11 items-center text-sm text-primary-700 hover:underline dark:text-primary-300"><span aria-hidden="true" class="mr-1">←</span>{{ returnToWelcome ? copy.welcome : readerCopy.settingsTitle }}</Link>
             <h1 ref="title" tabindex="-1" class="text-2xl font-bold outline-none">{{ reviewing ? copy.confirm : readerCopy.externalReading }}</h1>
             <p class="mt-2 text-sm leading-6 sm:text-base text-gray-600 dark:text-gray-300">{{ copy.help }}</p>
         </header>
-        <template v-if="step === 'start'">
+        <form v-if="changingBooks" class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-700 dark:bg-gray-800" @submit.prevent="saveCollection">
+            <h2 class="text-lg font-semibold">{{ readerCopy.bibleCollection }} · {{ readerCopy.selectedBooks(includeExtra ? 73 : 66) }}</h2>
+            <p class="text-sm">{{ copy.collectionHelp }}</p>
+            <label class="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
+                <input ref="collectionToggle" v-model="includeExtra" :disabled="saving" type="checkbox" aria-describedby="collection-help" class="size-5 shrink-0 rounded accent-primary-600" />
+                {{ readerCopy.includeDeuterocanonical }}
+            </label>
+            <p id="collection-help" class="text-sm leading-6 text-gray-600 dark:text-gray-300">{{ readerCopy.deuterocanonicalHelp }}</p>
+            <p v-if="reader.includeDeuterocanonical && !includeExtra" class="text-sm">{{ copy.pausePlan }}</p>
+            <p v-if="error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ error }}</p>
+            <div class="flex flex-wrap justify-end gap-2">
+                <button type="button" :disabled="saving" class="min-h-11 px-3 underline" @click="toggleCollection(false)">{{ readerCopy.cancel }}</button>
+                <button type="submit" :disabled="saving || !collectionDirty" class="min-h-11 rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">{{ copy.saveBooks }}</button>
+            </div>
+        </form>
+        <template v-else-if="step === 'start'">
             <form class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-700 dark:bg-gray-800" @submit.prevent="apply">
                 <div role="group" aria-labelledby="collection-summary" class="border-b border-gray-200 pb-4 dark:border-gray-700">
                     <div class="flex items-center gap-3">
@@ -15,7 +30,8 @@
                             <p class="font-semibold">{{ readerCopy.selectedBooks(bookCount) }}</p>
                             <p class="text-xs text-gray-600 sm:text-sm dark:text-gray-300">{{ copy.collection(reader.includeDeuterocanonical) }}</p>
                         </div>
-                        <Link :href="reader.urls.settings + '#bible-collection'" class="ml-auto inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">{{ copy.changeBooks }}</Link>
+                        <button v-if="returnToWelcome" ref="changeBooks" type="button" class="ml-auto min-h-11 shrink-0 text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300" @click="toggleCollection(true)">{{ copy.changeBooks }}</button>
+                        <Link v-else :href="reader.urls.settings + '#bible-collection'" class="ml-auto inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">{{ copy.changeBooks }}</Link>
                     </div>
                 </div>
                 <fieldset aria-describedby="effect">
@@ -45,7 +61,7 @@
                 <span aria-hidden="true" class="text-xl text-primary-700 dark:text-primary-300">›</span>
             </button>
             <p class="text-center text-sm text-gray-600 dark:text-gray-300">{{ copy.unsaved }}</p>
-            <Link v-if="returnToWelcome" :href="reader.urls.dashboard" class="flex min-h-11 items-center justify-center text-sm underline">{{ copy.skip }}</Link>
+            <Link v-if="returnToWelcome" replace :href="reader.urls.dashboard" class="flex min-h-11 items-center justify-center text-sm underline">{{ copy.skip }}</Link>
         </template>
         <section v-else-if="step === 'books'" class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800">
             <div class="flex flex-wrap items-center justify-between gap-x-3">
@@ -81,7 +97,7 @@
         <footer v-if="step !== 'start'" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
             <p v-if="error" role="alert" class="mb-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
             <div class="flex flex-wrap justify-end gap-2">
-                <Link v-if="returnToWelcome && !reviewing" :href="reader.urls.dashboard" class="mr-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
+                <Link v-if="returnToWelcome && !reviewing" replace :href="reader.urls.dashboard" class="mr-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
                 <button v-if="reviewing" :disabled="saving" class="min-h-11 px-3 underline" @click="changeStep('books')">{{ copy.edit }}</button>
                 <button :disabled="saving" class="min-h-11 rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50" @click="reviewing ? save() : prepare()">{{ reviewing ? copy.save : copy.review }}</button>
             </div>
@@ -90,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { applyWholeBibleMinimum, externalReadingCopy, parseChapters, type Section } from '@/external-reading';
 import PartialChapters from '@/components/PartialChapters.vue';
@@ -126,11 +142,36 @@ const entries = ref<Record<string, { total: number; chapters: number[] }>>({});
 const review = computed(() => rows.value.map(row => ({ ...row, ...entries.value[row.key] }))
     .filter(row => row.total || row.chapters.length || row.section.total || row.section.chapters.length));
 
+const changingBooks = ref(false);
+const includeExtra = ref(reader.includeDeuterocanonical);
+const collectionDirty = computed(() => changingBooks.value && includeExtra.value !== reader.includeDeuterocanonical);
+const collectionToggle = ref<HTMLInputElement>();
+const changeBooks = ref<HTMLButtonElement>();
+const draftDirty = computed(() => rows.value.some(row => row.total !== row.section.total || row.input !== row.section.chapters.join(', ')));
+
 let active = true;
 let saved = false;
 onBeforeUnmount(() => { active = false; });
 
-useLeaveWarning(() => !saved && rows.value.some(row => row.total !== row.section.total || row.input !== row.section.chapters.join(', ')), copy.discard);
+onMounted(() => {
+    if (returnToWelcome) title.value?.focus({ preventScroll: true });
+});
+
+useLeaveWarning(() => !saved && (draftDirty.value || collectionDirty.value || saving.value), copy.discard);
+
+async function toggleCollection(open: boolean) {
+    error.value = '';
+    changingBooks.value = open;
+    includeExtra.value = reader.includeDeuterocanonical;
+    await nextTick();
+    (open ? collectionToggle : changeBooks).value?.focus();
+}
+
+function saveCollection() {
+    if (!collectionDirty.value) return;
+    if ((draftDirty.value || whole.value !== initial) && !window.confirm(copy.discardForBooks)) return;
+    void save('collection');
+}
 
 function apply() {
     if (!whole.value) return;
@@ -144,7 +185,8 @@ async function changeStep(value: Step) {
     step.value = value;
     await nextTick();
     title.value?.focus();
-    title.value?.closest('main')?.scrollTo(0, 0);
+    if (returnToWelcome) window.scrollTo(0, 0);
+    else title.value?.closest('main')?.scrollTo(0, 0);
 }
 
 function prepare() {
@@ -161,28 +203,36 @@ function prepare() {
     void changeStep('review');
 }
 
-async function save() {
+async function submitUpdate(collectionOnly: boolean): Promise<string | null> {
+    const response = await fetch(collectionOnly ? reader.urls.settings : reader.urls.externalReading, {
+        method: collectionOnly ? 'PATCH' : 'PUT',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': reader.csrfToken },
+        body: JSON.stringify(collectionOnly ? { include_deuterocanonical: includeExtra.value } : { revision, entries: entries.value }),
+    });
+    if (response.redirected || [401, 419].includes(response.status)) return copy.expired;
+    if (response.status === 422) return (await response.json()).message || copy.error;
+    if (!collectionOnly) return response.status === 204 ? null : copy.error;
+    if (response.status !== 200) return copy.error;
+    const result = await response.json();
+    return result.include_deuterocanonical === includeExtra.value ? null : copy.error;
+}
+
+async function save(target: 'collection' | 'reading' = 'reading') {
     if (saving.value) return;
     saving.value = true;
     error.value = '';
     try {
-        const response = await fetch(reader.urls.externalReading, {
-            method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': reader.csrfToken },
-            body: JSON.stringify({ revision, entries: entries.value }),
-        });
+        const failure = await submitUpdate(target === 'collection');
         if (!active) return;
-        if (response.redirected || [401, 419].includes(response.status)) {
-            error.value = copy.expired;
+        if (failure) {
+            error.value = failure;
             return;
         }
-        if (response.status === 204) {
-            saved = true;
-            window.location.replace(returnToWelcome ? reader.urls.dashboard : reader.urls.dashboard + '#book-progress');
-            return;
-        }
-        error.value = response.status === 422 ? (await response.json()).message : copy.error;
+        saved = true;
+        if (target === 'collection') window.location.reload();
+        else window.location.replace(returnToWelcome ? reader.urls.dashboard : reader.urls.dashboard + '#book-progress');
     } catch {
-        error.value = copy.error;
+        if (active) error.value = copy.error;
     } finally {
         if (active && !saved) saving.value = false;
     }

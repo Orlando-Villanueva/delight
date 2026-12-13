@@ -136,6 +136,8 @@ it('rolls back the entire update when award evaluation fails', function () {
 it('keeps welcome and the first dated reading available after saving past reading', function () {
     $user = User::factory()->create(['reading_timezone' => 'UTC']);
     $this->actingAs($user)->get(route('external-reading.edit'))
+        ->assertInertia(fn ($page) => $page->where('returnToWelcome', false));
+    $this->get(route('external-reading.edit', ['from' => 'welcome']))
         ->assertInertia(fn ($page) => $page->where('returnToWelcome', true));
 
     $data = externalForm($user);
@@ -163,7 +165,7 @@ it('keeps welcome and the first dated reading available after saving past readin
         ->assertJsonPath('streak.currentStreak', 1)
         ->assertJsonPath('bookProgress.old_testament.processed_books.0.completed_count', 2)
         ->assertJsonPath('bookProgress.old_testament.processed_books.0.next_completion_chapters', 1);
-    $this->get(route('external-reading.edit'))
+    $this->get(route('external-reading.edit', ['from' => 'welcome']))
         ->assertInertia(fn ($page) => $page->where('returnToWelcome', false));
 });
 

@@ -25,6 +25,16 @@ export function externalReadingCopy(locale: string) {
     return {
         welcome: text('Back to welcome', 'Retour à l’accueil'),
         skip: text('Skip for now', 'Passer cette étape'),
+        collectionHelp: text(
+            'This changes your Bible collection across Delight. Saving returns you to Past reading.',
+            'Ce choix modifie votre collection dans Delight. Vous reviendrez ensuite aux lectures passées.',
+        ),
+        saveBooks: text('Save collection', 'Enregistrer la sélection'),
+        discardForBooks: text(
+            'Changing books will discard your unsaved reading edits. Save the new collection anyway?',
+            'Changer de livres effacera vos lectures non enregistrées. Enregistrer la nouvelle sélection ?',
+        ),
+        pausePlan: text('This can pause an active Catholic reading plan.', 'Ce changement peut suspendre un plan de lecture catholique actif.'),
         changeBooks: text('Change books', 'Modifier les livres'),
         collection: (extended: boolean) => extended
             ? text('Includes Deuterocanonical books', 'Avec les livres deutérocanoniques')
