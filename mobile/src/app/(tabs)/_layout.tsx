@@ -47,6 +47,9 @@ export default function TabsLayout() {
           headerShown: false,
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.mutedText,
+          tabBarLabelPosition: 'below-icon',
+          // Let Android lay out scaled text in the tab slot, not at its measured glyph width.
+          tabBarLabelStyle: { alignSelf: 'stretch' },
           tabBarStyle: {
             height: 64 + insets.bottom,
             paddingBottom: insets.bottom,

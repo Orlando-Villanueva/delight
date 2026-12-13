@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { act, cleanup, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, cleanup, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { PropsWithChildren } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -96,6 +96,15 @@ describe('mobile tab screens', () => {
     const labels = ['Home tab', 'Plans tab', 'Reading history tab', 'Log a reading'];
     const controls = screen.getAllByRole('button').map((button) => button.props.accessibilityLabel);
     expect(controls.filter((label) => labels.includes(label))).toEqual(labels);
+    for (const [tab, title] of [
+      ['Home tab', 'Home'],
+      ['Plans tab', 'Plans'],
+      ['Reading history tab', 'History'],
+    ]) {
+      const label = within(screen.getByLabelText(tab)).getByText(title);
+      expect(label).toHaveStyle({ alignSelf: 'stretch' });
+      expect(label.props.allowFontScaling).not.toBe(false);
+    }
     await fireEvent.press(screen.getByLabelText('Plans tab'));
     expect(await screen.findByText(/No plans available/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText('Reading history tab'));
