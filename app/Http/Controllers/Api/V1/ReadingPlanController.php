@@ -58,6 +58,18 @@ class ReadingPlanController extends Controller
             abort_if($chapters->isEmpty(), 409);
             $date = $this->calendar->todayFor($user);
             abort_if($date->toDateString() !== $state['date'], 409);
+
+            // A dated log can only credit one day per subscription. Check the entire
+            // batch before logAllChapters can reassign an earlier completion.
+            $credited = $user->readingLogs()
+                ->whereDate('date_read', $state['date'])
+                ->whereHas('planCompletions', fn ($query) => $query
+                    ->where('reading_plan_subscription_id', $subscription->id)
+                    ->where('reading_plan_day', '!=', $day))
+                ->get(['book_id', 'chapter'])
+                ->map(fn ($log) => $log->book_id.'-'.$log->chapter);
+            abort_if($chapters->pluck('key')->intersect($credited)->isNotEmpty(), 409);
+
             $this->plans->logAllChapters($user, $subscription, $day, $chapters->values()->all(), $date->toMutable());
         }
 

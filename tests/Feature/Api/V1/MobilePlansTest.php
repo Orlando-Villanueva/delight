@@ -169,3 +169,31 @@ it('only offers to apply matching logs for unfinished chapters', function () {
     $this->assertDatabaseCount('reading_logs', 3);
     $this->assertDatabaseCount('reading_plan_day_completions', 2);
 });
+
+it('keeps Matthew 1 on its earlier M’Cheyne day when it repeats on the same date', function () {
+    // Reduce M’Cheyne to the two days that share Matthew 1.
+    $matthew = ['book_id' => 40, 'book_name' => 'Matthew', 'chapter' => 1];
+    $this->plan->update(['days' => [
+        ['day' => 1, 'label' => 'Matthew 1', 'chapters' => [$matthew]],
+        ['day' => 172, 'label' => 'Isaiah 53; Matthew 1', 'chapters' => [
+            ['book_id' => 23, 'book_name' => 'Isaiah', 'chapter' => 53],
+            $matthew,
+        ]],
+    ]]);
+    Sanctum::actingAs($this->reader, ['mobile']);
+    $save = fn (array $body) => $this->postJson('/api/v1/plans/genesis', $body + [
+        'revision' => ($this->state)()['revision'],
+    ]);
+    $save(['action' => 'start', 'start_day' => 1])->assertNoContent();
+    $save(['action' => 'log', 'day' => 1])->assertNoContent();
+    $later = ['action' => 'log', 'day' => 172];
+    $save($later + ['chapter_key' => '40-1'])->assertConflict();
+    $save($later)->assertConflict();
+    $this->assertDatabaseCount('reading_logs', 1);
+    expect(ReadingPlanDayCompletion::sole()->reading_plan_day)->toBe(1)
+        ->and(($this->state)()['plans'][0]['subscription']['day'])->toBe(172);
+
+    $this->travel(1)->day();
+    $save($later)->assertNoContent();
+    expect(($this->state)()['plans'][0]['subscription']['complete'])->toBeTrue();
+});
