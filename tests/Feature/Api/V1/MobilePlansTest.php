@@ -2,6 +2,7 @@
 
 use App\Models\ReadingLog;
 use App\Models\ReadingPlan;
+use App\Models\ReadingPlanDayCompletion;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -120,4 +121,51 @@ it('reconciles a partial web reading and prevents a later replay on either clien
     $this->actingAs($this->reader, 'web')->postJson(route('plans.logChapter', $this->plan), $web)->assertConflict();
     $this->assertDatabaseCount('reading_logs', 1);
     $this->assertDatabaseCount('reading_plan_day_completions', 1);
+});
+
+it('rolls back a failed second completion and can retry the whole day', function (string $client) {
+    $this->actingAs($this->reader)->post(route('plans.subscribe', $this->plan), ['start_day' => 4])->assertRedirect();
+    if ($client === 'mobile') {
+        Sanctum::actingAs($this->reader, ['mobile']);
+        $url = '/api/v1/plans/genesis';
+        $payload = ['action' => 'log', 'revision' => ($this->state)()['revision'], 'day' => 4];
+    } else {
+        $url = route('plans.logAll', $this->plan);
+        $payload = ['day' => 4];
+    }
+
+    $attempts = 0;
+    ReadingPlanDayCompletion::creating(function () use (&$attempts): void {
+        if (++$attempts === 2) {
+            throw new RuntimeException('Simulated completion failure');
+        }
+    });
+
+    $this->postJson($url, $payload)->assertServerError();
+    expect($attempts)->toBe(2);
+    $this->assertDatabaseCount('reading_logs', 0);
+    $this->assertDatabaseCount('reading_plan_day_completions', 0);
+
+    $this->postJson($url, $payload)->assertSuccessful();
+    $this->assertDatabaseCount('reading_logs', 2);
+    $this->assertDatabaseCount('reading_plan_day_completions', 2);
+})->with(['mobile', 'web']);
+
+it('only offers to apply matching logs for unfinished chapters', function () {
+    $this->actingAs($this->reader)->post(route('plans.subscribe', $this->plan), ['start_day' => 4])->assertRedirect();
+    $this->postJson(route('plans.logChapter', $this->plan), ['day' => 4, 'book_id' => 1, 'chapter' => 2])->assertOk();
+    $this->travel(1)->day();
+
+    foreach ([2 => 0, 3 => 1] as $chapter => $applicable) {
+        ReadingLog::factory()->for($this->reader)->create([
+            'book_id' => 1, 'chapter' => $chapter, 'date_read' => '2026-06-02',
+        ]);
+        $this->get(route('plans.today', $this->plan))->assertInertia(fn (Assert $page) => $page
+            ->where('unlinkedTodayChaptersCount', $applicable));
+    }
+
+    $this->postJson(route('plans.applyTodaysReadings', $this->plan), ['day' => 4])
+        ->assertOk()->assertJsonPath('today.unlinkedTodayChaptersCount', 0);
+    $this->assertDatabaseCount('reading_logs', 3);
+    $this->assertDatabaseCount('reading_plan_day_completions', 2);
 });

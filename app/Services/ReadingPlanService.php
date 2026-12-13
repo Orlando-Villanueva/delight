@@ -20,7 +20,7 @@ class ReadingPlanService
     ) {}
 
     /**
-     * Get today's unlinked chapter keys for the provided plan chapters.
+     * Get today's unlinked chapter keys for unfinished plan chapters.
      *
      * Finds reading logs from today that match the given chapters but are NOT
      * yet linked to the specified subscription (they may be linked to other
@@ -30,6 +30,7 @@ class ReadingPlanService
      */
     public function getUnlinkedTodayChapterKeys(User $user, int $subscriptionId, array $chapters): array
     {
+        $chapters = array_filter($chapters, fn (array $chapter): bool => ! $chapter['completed']);
         if (empty($chapters)) {
             return [];
         }

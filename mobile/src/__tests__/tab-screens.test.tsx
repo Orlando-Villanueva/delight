@@ -1,12 +1,25 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { act, cleanup, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import type { PropsWithChildren } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import TabsLayout from '@/app/(tabs)/_layout';
+import HistoryScreen from '@/app/(tabs)/history';
+import HistoryLayout from '@/app/(tabs)/history/_layout';
+import HomeScreen from '@/app/(tabs)/home';
+import HomeLayout from '@/app/(tabs)/home/_layout';
 import LogScreen from '@/app/(tabs)/log';
+import LogLayout from '@/app/(tabs)/log/_layout';
+import PlansScreen from '@/app/(tabs)/plans';
+import PlansLayout from '@/app/(tabs)/plans/_layout';
 import { useAuthenticatedApi } from '@/auth/auth-context';
 
-jest.mock('@/auth/auth-context', () => ({ useAuthenticatedApi: jest.fn() }));
+jest.mock('@/auth/auth-context', () => ({
+  useAuth: () => ({ status: 'authenticated' }),
+  useAuthenticatedApi: jest.fn(),
+}));
+jest.mock('@/components/account-menu', () => ({ AccountMenu: () => null }));
 
 const request = jest.fn();
 let queryClient: QueryClient;
@@ -32,17 +45,21 @@ function bootstrap() {
 describe('mobile tab screens', () => {
   beforeEach(() => {
     request.mockReset();
-    request.mockResolvedValue(bootstrap());
+    request.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/plans') return { data: { plans: [], revision: 'current', date: '2026-08-10' } };
+      if (path.startsWith('/api/v1/reading-logs')) return { data: [], meta: { current_page: 1, last_page: 1 } };
+      return bootstrap();
+    });
     jest.mocked(useAuthenticatedApi).mockReturnValue(request);
   });
 
   afterEach(async () => {
     await queryClient?.cancelQueries();
     queryClient?.clear();
-    cleanup();
+    await cleanup();
   });
 
-  it('renders the native reading-log form on the Log tab', async () => {
+  it('orders the destinations before the one-tap Log action and returns Home on Back', async () => {
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { gcTime: 0, retry: false },
@@ -54,7 +71,7 @@ describe('mobile tab screens', () => {
       return (
         <SafeAreaProvider
           initialMetrics={{
-            frame: { x: 0, y: 0, width: 390, height: 844 },
+            frame: { x: 0, y: 0, width: 320, height: 640 },
             insets: { top: 47, left: 0, right: 0, bottom: 34 },
           }}
         >
@@ -63,9 +80,34 @@ describe('mobile tab screens', () => {
       );
     }
 
-    await render(<LogScreen />, { wrapper: Wrapper });
+    await renderRouter({
+      '(tabs)/_layout': TabsLayout,
+      '(tabs)/home/_layout': HomeLayout,
+      '(tabs)/home/index': HomeScreen,
+      '(tabs)/plans/_layout': PlansLayout,
+      '(tabs)/plans/index': PlansScreen,
+      '(tabs)/history/_layout': HistoryLayout,
+      '(tabs)/history/index': HistoryScreen,
+      '(tabs)/log/_layout': LogLayout,
+      '(tabs)/log/index': LogScreen,
+    }, { initialUrl: '/home', wrapper: Wrapper });
+
+    expect(await screen.findByText('No recent reading activity')).toBeOnTheScreen();
+    const labels = ['Home tab', 'Plans tab', 'Reading history tab', 'Log a reading'];
+    const controls = screen.getAllByRole('button').map((button) => button.props.accessibilityLabel);
+    expect(controls.filter((label) => labels.includes(label))).toEqual(labels);
+    await fireEvent.press(screen.getByLabelText('Plans tab'));
+    expect(await screen.findByText(/No plans available/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Reading history tab'));
+    expect(await screen.findByText('Your history is waiting')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Home tab'));
+    expect(await screen.findByText('No recent reading activity')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Log a reading' }));
 
     expect(await screen.findByText('When did you read?')).toBeOnTheScreen();
     expect(screen.getByLabelText('Log reading')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Log a reading').props.accessibilityState?.selected).toBeUndefined();
+    await act(async () => router.back());
+    expect(await screen.findByText('No recent reading activity')).toBeOnTheScreen();
   });
 });
