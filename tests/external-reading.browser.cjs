@@ -3,11 +3,16 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { openReadingLog } = require('./Support/reading-log-browser.cjs');
 
-async function reviewDraft(context) {
+async function openBookTotals(context) {
     const page = await openReadingLog(context);
     await page.goto(new URL('/settings', page.url()).href);
     await page.locator('#reading a').click();
     await page.getByRole('button', { name: 'Review book totals' }).click();
+    return page;
+}
+
+async function reviewDraft(context) {
+    const page = await openBookTotals(context);
     await page.getByLabel('Genesis · Total').fill('5');
     await page.getByRole('button', { name: 'Review totals' }).click();
     await page.getByRole('button', { name: 'Save totals' }).waitFor();
@@ -17,6 +22,31 @@ async function reviewDraft(context) {
 function warnsBeforeUnload(page) {
     return page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
 }
+
+test('chapter picker toggles, clears and reviews a reverse range for Genesis', async context => {
+    const page = await openBookTotals(context);
+    await page.getByRole('searchbox', { name: 'Find a book' }).fill('Genesis');
+    await page.getByText('Partial chapters', { exact: true }).click();
+    const picker = page.getByRole('group', { name: 'Genesis · Partial chapters' });
+    const pick = name => picker.getByRole('button', { name, exact: true }).click();
+    const selected = () => picker.locator('button[aria-pressed=true]').allTextContents();
+
+    await pick('9');
+    assert.deepEqual(await selected(), ['9']);
+    await pick('9');
+    assert.deepEqual(await selected(), []);
+    await pick('1');
+    await pick('Clear');
+    assert.deepEqual(await selected(), []);
+    await pick('Select a range');
+    await pick('6');
+    await pick('3');
+    assert.deepEqual(await selected(), ['3', '4', '5', '6']);
+
+    await page.getByRole('button', { name: 'Review totals' }).click();
+    const genesis = page.getByRole('listitem').filter({ hasText: 'Genesis' });
+    assert.equal(await genesis.locator('p').innerText(), 'Partial chapters · 3, 4, 5, 6');
+});
 
 test('expired and failed saves keep the draft, warn on departure and allow retry', async context => {
     const page = await reviewDraft(context);
