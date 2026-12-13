@@ -25,11 +25,14 @@ export function externalReadingCopy(locale: string) {
     return {
         welcome: text('Back to welcome', 'Retour à l’accueil'),
         skip: text('Skip for now', 'Passer cette étape'),
-        changeBooks: text('Change', 'Modifier'),
+        changeBooks: text('Change books', 'Modifier les livres'),
         collection: (extended: boolean) => extended
             ? text('Includes Deuterocanonical books', 'Avec les livres deutérocanoniques')
             : text('Excludes Deuterocanonical books', 'Sans les livres deutérocanoniques'),
-        confirmBooks: text('Use this collection for my past reading', 'Utiliser ces livres pour mes lectures passées'),
+        confirmBooks: (books: number) => text(
+            `Count each whole-Bible read toward all ${books} selected books.`,
+            `Compter chaque lecture complète de la Bible pour les ${books} livres sélectionnés.`,
+        ),
         help: text(
             'Only include reading you haven’t logged in Delight. It counts toward lifetime progress and completion badges. Your streak and history stay the same.',
             'Ajoutez uniquement les lectures absentes du journal Delight. Elles comptent pour votre progression et vos badges. Votre série et votre historique restent inchangés.',

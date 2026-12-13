@@ -8,18 +8,20 @@
         </header>
         <template v-if="step === 'start'">
             <form class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-700 dark:bg-gray-800" @submit.prevent="apply">
-                <div class="flex items-center gap-3 border-b border-gray-200 pb-4 dark:border-gray-700">
-                    <ReadingActionIcon icon="book" class="hidden sm:block" />
-                    <div>
-                        <p class="font-semibold">{{ readerCopy.selectedBooks(bookCount) }}</p>
-                        <p class="text-xs text-gray-600 sm:text-sm dark:text-gray-300">{{ copy.collection(reader.includeDeuterocanonical) }}</p>
+                <div role="group" aria-labelledby="collection-summary" class="border-b border-gray-200 pb-4 dark:border-gray-700">
+                    <div class="flex items-center gap-3">
+                        <ReadingActionIcon icon="book" class="hidden sm:block" />
+                        <div id="collection-summary">
+                            <p class="font-semibold">{{ readerCopy.selectedBooks(bookCount) }}</p>
+                            <p class="text-xs text-gray-600 sm:text-sm dark:text-gray-300">{{ copy.collection(reader.includeDeuterocanonical) }}</p>
+                        </div>
+                        <Link :href="reader.urls.settings + '#reading'" class="ml-auto inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">{{ copy.changeBooks }}</Link>
                     </div>
-                    <Link :href="reader.urls.settings + '#reading'" class="ml-auto inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">{{ copy.changeBooks }}</Link>
+                    <label v-if="returnToWelcome" class="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+                        <input v-model="confirmed" type="checkbox" required class="size-5 shrink-0 rounded accent-primary-600" />
+                        {{ copy.confirmBooks(bookCount) }}
+                    </label>
                 </div>
-                <label v-if="returnToWelcome" class="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
-                    <input v-model="confirmed" type="checkbox" required class="size-5 shrink-0 rounded accent-primary-600" />
-                    {{ copy.confirmBooks }}
-                </label>
                 <fieldset aria-describedby="effect">
                     <legend class="mb-3 font-bold sm:text-lg">{{ copy.question }}</legend>
                     <div class="grid grid-cols-4 gap-1.5 sm:gap-3">
