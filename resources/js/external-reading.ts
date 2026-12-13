@@ -19,51 +19,90 @@ export function parseChapters(input: string, section: Section): number[] | null 
     return [...chapters].sort((a, b) => a - b);
 }
 
-export const externalCopy = {
-    en: {
-        welcome: 'Back to welcome', skip: 'Skip for now', changeBooks: 'Change',
-        collection: (extended: boolean) => extended ? 'Includes Deuterocanonical books' : 'Excludes Deuterocanonical books',
-        confirmBooks: 'Use this collection for my past reading',
-        help: 'Only include reading you haven’t logged in Delight. It counts toward lifetime progress and completion badges. Your streak and history stay the same.',
-        question: 'How many times have you read the whole Bible?', custom: 'Custom', customLabel: 'Whole Bible reads',
-        minimum: (count: number, books: number) => `At least ${count} ${count === 1 ? 'read' : 'reads'} for every chapter in your ${books} selected books`,
-        effect: 'Higher totals and partial chapters stay intact. You can adjust each book before saving.',
-        individual: 'Choose individual books instead', individualHelp: 'Enter completed books, chapter ranges or single chapters.',
-        shortcut: 'Use the whole Bible shortcut', start: 'Review book totals', unsaved: 'Nothing is saved until you confirm your totals.',
-        discard: 'Leave this page and discard unsaved reading totals?',
-        extended: 'Esther and Daniel have extra chapters in this collection. Enter totals for both ranges to count the whole book.',
-        totals: 'Book totals', total: 'Total', partial: 'Partial chapters', search: 'Find a book', empty: 'No matching books',
-        pick: 'Select chapters read beyond your complete readings. Each counts once.',
-        range: 'Select a range', first: 'Choose the first chapter', last: 'Choose the last chapter', clear: 'Clear', cancelRange: 'Cancel range',
-        hint: 'Count all complete readings outside Delight, including the shortcut. Enter 0 to remove a total.',
-        review: 'Review totals', confirm: 'Review past reading', save: 'Save totals', edit: 'Keep editing',
-        warning: 'These values replace your saved totals for the included books. Earned badges remain even if you lower a total.',
-        invalid: 'Check the chapter numbers. For a complete range, increase the total and clear the chapters.',
-        expired: 'Your session expired. Copy your totals and chapters before reloading to sign in again. Reloading clears this draft.',
-        error: 'Couldn’t confirm the save. Your entries are still here. Please retry.',
-        none: 'No external readings for the included books.', removed: 'Removed',
-    },
-    fr: {
-        welcome: 'Retour à l’accueil', skip: 'Passer cette étape', changeBooks: 'Modifier',
-        collection: (extended: boolean) => extended ? 'Avec les livres deutérocanoniques' : 'Sans les livres deutérocanoniques',
-        confirmBooks: 'Utiliser ces livres pour mes lectures passées',
-        help: 'Ajoutez uniquement les lectures absentes du journal Delight. Elles comptent pour votre progression et vos badges. Votre série et votre historique restent inchangés.',
-        question: 'Combien de fois avez-vous lu la Bible en entier ?', custom: 'Autre', customLabel: 'Lectures de la Bible entière',
-        minimum: (count: number, books: number) => `Au moins ${count} lecture${count === 1 ? '' : 's'} pour chaque chapitre des ${books} livres sélectionnés`,
-        effect: 'Les totaux supérieurs et les chapitres partiels sont conservés. Vous pourrez ajuster chaque livre avant d’enregistrer.',
-        individual: 'Choisir les livres un par un', individualHelp: 'Ajoutez des livres terminés, des plages de chapitres ou des chapitres isolés.',
-        shortcut: 'Utiliser le raccourci pour la Bible entière', start: 'Vérifier les totaux par livre', unsaved: 'Aucun changement avant la confirmation des totaux.',
-        discard: 'Quitter cette page et perdre les modifications non enregistrées ?',
-        extended: 'Esther et Daniel ont des chapitres supplémentaires dans cette collection. Remplissez les deux plages pour compter le livre entier.',
-        totals: 'Totaux par livre', total: 'Total', partial: 'Chapitres partiels', search: 'Rechercher un livre', empty: 'Aucun livre trouvé',
-        pick: 'Sélectionnez les chapitres lus en plus des lectures complètes. Chacun compte une fois.',
-        range: 'Choisir une plage', first: 'Choisissez le premier chapitre', last: 'Choisissez le dernier chapitre', clear: 'Effacer', cancelRange: 'Annuler la plage',
-        hint: 'Comptez toutes les lectures complètes hors de Delight, y compris le raccourci. Saisissez 0 pour effacer un total.',
-        review: 'Vérifier les totaux', confirm: 'Vérifier les lectures hors de Delight', save: 'Enregistrer les totaux', edit: 'Modifier',
-        warning: 'Ces valeurs remplacent les totaux des livres inclus. Les badges acquis restent même si vous réduisez un total.',
-        invalid: 'Vérifiez les chapitres. Pour une plage complète, augmentez le total et effacez les chapitres.',
-        expired: 'Votre session a expiré. Copiez vos totaux et vos chapitres avant de recharger la page pour vous reconnecter. Le brouillon sera effacé.',
-        error: 'Enregistrement non confirmé. Vos saisies sont conservées. Veuillez réessayer.',
-        none: 'Aucune lecture externe pour les livres inclus.', removed: 'Supprimé',
-    },
-};
+export function externalReadingCopy(locale: string) {
+    const text = (english: string, french: string) => locale === 'fr' ? french : english;
+
+    return {
+        welcome: text('Back to welcome', 'Retour à l’accueil'),
+        skip: text('Skip for now', 'Passer cette étape'),
+        changeBooks: text('Change', 'Modifier'),
+        collection: (extended: boolean) => extended
+            ? text('Includes Deuterocanonical books', 'Avec les livres deutérocanoniques')
+            : text('Excludes Deuterocanonical books', 'Sans les livres deutérocanoniques'),
+        confirmBooks: text('Use this collection for my past reading', 'Utiliser ces livres pour mes lectures passées'),
+        help: text(
+            'Only include reading you haven’t logged in Delight. It counts toward lifetime progress and completion badges. Your streak and history stay the same.',
+            'Ajoutez uniquement les lectures absentes du journal Delight. Elles comptent pour votre progression et vos badges. Votre série et votre historique restent inchangés.',
+        ),
+        question: text('How many times have you read the whole Bible?', 'Combien de fois avez-vous lu la Bible en entier ?'),
+        custom: text('Custom', 'Autre'),
+        customLabel: text('Whole Bible reads', 'Lectures de la Bible entière'),
+        minimum: (count: number, books: number) => text(
+            `At least ${count} ${count === 1 ? 'read' : 'reads'} for every chapter in your ${books} selected books`,
+            `Au moins ${count} lecture${count === 1 ? '' : 's'} pour chaque chapitre des ${books} livres sélectionnés`,
+        ),
+        effect: text(
+            'Higher totals and partial chapters stay intact. You can adjust each book before saving.',
+            'Les totaux supérieurs et les chapitres partiels sont conservés. Vous pourrez ajuster chaque livre avant d’enregistrer.',
+        ),
+        individual: text('Choose individual books instead', 'Choisir les livres un par un'),
+        individualHelp: text(
+            'Enter completed books, chapter ranges or single chapters.',
+            'Ajoutez des livres terminés, des plages de chapitres ou des chapitres isolés.',
+        ),
+        shortcut: text('Use the whole Bible shortcut', 'Utiliser le raccourci pour la Bible entière'),
+        start: text('Review book totals', 'Vérifier les totaux par livre'),
+        unsaved: text(
+            'Nothing is saved until you confirm your totals.',
+            'Aucun changement avant la confirmation des totaux.',
+        ),
+        discard: text(
+            'Leave this page and discard unsaved reading totals?',
+            'Quitter cette page et perdre les modifications non enregistrées ?',
+        ),
+        extended: text(
+            'Esther and Daniel have extra chapters in this collection. Enter totals for both ranges to count the whole book.',
+            'Esther et Daniel ont des chapitres supplémentaires dans cette collection. Remplissez les deux plages pour compter le livre entier.',
+        ),
+        totals: text('Book totals', 'Totaux par livre'),
+        total: text('Total', 'Total'),
+        partial: text('Partial chapters', 'Chapitres partiels'),
+        search: text('Find a book', 'Rechercher un livre'),
+        empty: text('No matching books', 'Aucun livre trouvé'),
+        pick: text(
+            'Select chapters read beyond your complete readings. Each counts once.',
+            'Sélectionnez les chapitres lus en plus des lectures complètes. Chacun compte une fois.',
+        ),
+        range: text('Select a range', 'Choisir une plage'),
+        first: text('Choose the first chapter', 'Choisissez le premier chapitre'),
+        last: text('Choose the last chapter', 'Choisissez le dernier chapitre'),
+        clear: text('Clear', 'Effacer'),
+        cancelRange: text('Cancel range', 'Annuler la plage'),
+        hint: text(
+            'Count all complete readings outside Delight, including the shortcut. Enter 0 to remove a total.',
+            'Comptez toutes les lectures complètes hors de Delight, y compris le raccourci. Saisissez 0 pour effacer un total.',
+        ),
+        review: text('Review totals', 'Vérifier les totaux'),
+        confirm: text('Review past reading', 'Vérifier les lectures hors de Delight'),
+        save: text('Save totals', 'Enregistrer les totaux'),
+        edit: text('Keep editing', 'Modifier'),
+        warning: text(
+            'These values replace your saved totals for the included books. Earned badges remain even if you lower a total.',
+            'Ces valeurs remplacent les totaux des livres inclus. Les badges acquis restent même si vous réduisez un total.',
+        ),
+        invalid: text(
+            'Check the chapter numbers. For a complete range, increase the total and clear the chapters.',
+            'Vérifiez les chapitres. Pour une plage complète, augmentez le total et effacez les chapitres.',
+        ),
+        expired: text(
+            'Your session expired. Copy your totals and chapters before reloading to sign in again. Reloading clears this draft.',
+            'Votre session a expiré. Copiez vos totaux et vos chapitres avant de recharger la page pour vous reconnecter. Le brouillon sera effacé.',
+        ),
+        error: text(
+            'Couldn’t confirm the save. Your entries are still here. Please retry.',
+            'Enregistrement non confirmé. Vos saisies sont conservées. Veuillez réessayer.',
+        ),
+        none: text('No external readings for the included books.', 'Aucune lecture externe pour les livres inclus.'),
+        removed: text('Removed', 'Supprimé'),
+    };
+}

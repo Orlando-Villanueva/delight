@@ -94,7 +94,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { applyWholeBibleMinimum, externalCopy, parseChapters, type Section } from '@/external-reading';
+import { applyWholeBibleMinimum, externalReadingCopy, parseChapters, type Section } from '@/external-reading';
 import PartialChapters from '@/components/PartialChapters.vue';
 import ReadingActionIcon from '@/components/ReadingActionIcon.vue';
 import { useLeaveWarning } from '@/useLeaveWarning';
@@ -104,7 +104,7 @@ import type { ReaderPageProps } from '@/reader-types';
 const { sections, revision, maxTotal, returnToWelcome } = defineProps<{ returnToWelcome: boolean; sections: Record<string, Section>; revision: string; maxTotal: number }>();
 const reader = usePage<ReaderPageProps>().props.reader;
 const readerCopy = useReaderCopy();
-const copy = externalCopy[reader.locale === 'fr' ? 'fr' : 'en'];
+const copy = externalReadingCopy(reader.locale);
 const rows = ref(Object.entries(sections).map(([key, section]) => ({
     key, section, total: section.total, baseline: section.total, input: section.chapters.join(', '),
     label: section.start > 1 || sections[key.split(':')[0] + ':' + (section.end + 1)]

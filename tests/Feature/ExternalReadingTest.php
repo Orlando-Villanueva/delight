@@ -6,6 +6,7 @@ use App\Services\AchievementService;
 use App\Services\AnnualRecapService;
 use App\Services\BibleReferenceService;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 function externalForm(User $user): array
 {
@@ -198,4 +199,49 @@ it('dates later logged book, testament and Bible passes without redating past re
             ->and($awards->first()->completed_on)->toBeNull()
             ->and($awards->last()->completed_on?->toDateString())->toBe('2026-02-02');
     }
+});
+
+function logDatedRuthPass(User $user): void
+{
+    foreach (range(1, 4) as $chapter) {
+        ReadingLog::factory()->for($user)->create([
+            'book_id' => 8, 'chapter' => $chapter, 'date_read' => "2026-02-0{$chapter}",
+        ]);
+    }
+}
+
+it('preserves an unrelated logged Ruth date when importing Genesis before backfill', function () {
+    $user = User::factory()->create();
+    logDatedRuthPass($user);
+    $data = externalForm($user);
+    $data['entries']['1:1']['chapters'] = [1];
+    $this->putJson(route('external-reading.update'), $data)->assertNoContent();
+
+    $ruth = $user->achievements()->where('context_key', 'book:8')->sole();
+    expect($ruth->completed_on?->toDateString())->toBe('2026-02-04')
+        ->and($ruth->metadata)->not->toHaveKey('undated')
+        ->and($user->achievements()->where('achievement_key', 'first_reading')->exists())->toBeFalse();
+
+    app(AchievementService::class)->evaluateAndAward($user, reconcileExistingCompletionDates: true);
+    expect($ruth->refresh()->completed_on?->toDateString())->toBe('2026-02-04');
+});
+
+it('uses one external snapshot when backfilling a later dated Ruth pass', function () {
+    $user = User::factory()->create();
+    $data = externalForm($user);
+    $data['entries']['8:1']['total'] = 1;
+    $this->putJson(route('external-reading.update'), $data)->assertNoContent();
+    logDatedRuthPass($user);
+
+    // Simulate a correction committing just after the first coverage read.
+    $reads = 0;
+    DB::listen(function ($query) use ($user, &$reads) {
+        if (str_starts_with(strtolower($query->sql), 'select') && str_contains($query->sql, 'external_readings') && ++$reads === 1) {
+            DB::table('external_readings')->where('user_id', $user->id)->update(['coverage' => '{}']);
+        }
+    });
+    app(AchievementService::class)->evaluateAndAward($user, reconcileExistingCompletionDates: true);
+    expect($user->achievements()->where('context_key', 'book:8:completion:2')->sole()->completed_on?->toDateString())->toBe('2026-02-04')
+        ->and($user->achievements()->where('context_key', 'book:8')->sole()->completed_on)->toBeNull()
+        ->and($reads)->toBe(1);
 });

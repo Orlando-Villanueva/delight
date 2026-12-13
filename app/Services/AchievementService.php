@@ -620,7 +620,8 @@ class AchievementService
         $distinctReadingDays = $readingDates->count();
         $longestStreak = $this->longestStreak($readingDates);
         $includeDeuterocanonical = $user->includesDeuterocanonicalBooks();
-        $overallProgress = $this->bookProgressService->getOverallProgress($user);
+        $external = $this->bookProgressService->externalOccurrences($user);
+        $overallProgress = $this->bookProgressService->getOverallProgress($user, $external);
         $existingCompletionRequirements = $reconcileExistingCompletionDates
             ? $this->existingCompletionDateRequirements($existingContexts)
             : collect();
@@ -630,12 +631,12 @@ class AchievementService
                 ->flatMap(fn (Collection $books): Collection => $books->pluck('book_id'))
         );
         $numbers = $completionDateRequirements['completion_numbers'];
-        $offsets = ! $lifetimeOnly && $numbers->isNotEmpty() && ($overallProgress['external_chapters'] ?? 0) > 0
-            ? $this->bookProgressService->externalOccurrences($user)
-            : collect();
+        // On import, only complete passes supported by logs alone can have dates.
+        // Later logs build on the same external snapshot used to count lifetime passes.
+        $offsets = $lifetimeOnly || $numbers->isEmpty() ? collect() : $external;
         // A lifetime pass can require different dated ranks for different chapters.
         $ranks = $offsets->unique()->flatMap(fn (int $offset) => $numbers->map(fn (int $number) => $number - $offset));
-        $dated = $lifetimeOnly ? collect() : $this->completionDatesByChapter(
+        $dated = $this->completionDatesByChapter(
             $user,
             $completionDateRequirements['book_ids']->concat($existingBookIds)->unique()->values(),
             $numbers->concat($ranks)->concat($existingCompletionRequirements->pluck('completion_number'))

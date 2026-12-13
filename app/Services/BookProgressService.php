@@ -35,9 +35,10 @@ class BookProgressService
     /**
      * Determine first-coverage and lifetime completion progress for the user's included Bible.
      *
+     * @param  Collection<string, int>|null  $external
      * @return array<string, mixed>
      */
-    public function getOverallProgress(User $user): array
+    public function getOverallProgress(User $user, ?Collection $external = null): array
     {
         $includeDeuterocanonical = $user->includesDeuterocanonicalBooks();
         $oldTestamentBooks = collect($this->bibleReferenceService->listBibleBooks(
@@ -56,7 +57,7 @@ class BookProgressService
             : collect();
         $books = $oldTestamentBooks->concat($newTestamentBooks)->concat($deuterocanonicalBooks)->values();
         $occurrences = $this->chapterOccurrences($user, $books);
-        $external = $this->externalOccurrences($user);
+        $external ??= $this->externalOccurrences($user);
         $externalChapters = $external->sum();
         foreach ($external as $key => $amount) {
             $occurrences->put($key, $occurrences->get($key, 0) + $amount);

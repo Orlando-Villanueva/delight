@@ -23,9 +23,9 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { parseChapters, type externalCopy, type Section } from '@/external-reading';
+import { parseChapters, type externalReadingCopy, type Section } from '@/external-reading';
 
-const { section, label, copy } = defineProps<{ section: Section; label: string; copy: (typeof externalCopy)[keyof typeof externalCopy] }>();
+const { section, label, copy } = defineProps<{ section: Section; label: string; copy: ReturnType<typeof externalReadingCopy> }>();
 const input = defineModel<string>({ required: true });
 const expanded = ref(Boolean(input.value));
 const range = ref(false);
