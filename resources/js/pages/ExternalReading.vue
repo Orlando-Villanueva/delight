@@ -1,7 +1,8 @@
 <template>
-    <div class="mx-auto max-w-[44rem] space-y-4 sm:space-y-5 text-gray-900 dark:text-white">
+    <div class="mx-auto max-w-[44rem] space-y-4 sm:space-y-5 text-gray-900 dark:text-white"
+        :class="{ 'lg:grid lg:max-w-[64rem] lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start lg:gap-x-6 lg:gap-y-5 lg:space-y-0': editingBooks }">
         <Head><title>{{ readerCopy.externalReading }}</title></Head>
-        <header>
+        <header class="lg:col-span-2">
             <Link :replace="returnToWelcome" :href="returnToWelcome ? reader.urls.dashboard : reader.urls.settings + '#reading'" class="inline-flex min-h-11 items-center text-sm text-primary-700 hover:underline dark:text-primary-300"><span aria-hidden="true" class="mr-1">←</span>{{ returnToWelcome ? copy.welcome : readerCopy.settingsTitle }}</Link>
             <h1 ref="title" tabindex="-1" class="text-2xl font-bold outline-none">{{ reviewing ? copy.confirm : readerCopy.externalReading }}</h1>
             <p class="mt-2 text-sm leading-6 sm:text-base text-gray-600 dark:text-gray-300">{{ copy.help }}</p>
@@ -102,7 +103,21 @@
                 </li>
             </ul>
         </section>
-        <footer v-if="step === 'books' || reviewing" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+        <aside v-if="editingBooks" aria-labelledby="changes-panel-title"
+            class="sticky top-6 hidden rounded-xl border border-gray-200 bg-white p-4 lg:block dark:border-gray-700 dark:bg-gray-800">
+            <div class="mb-4 border-b border-gray-200 pb-4 dark:border-gray-700">
+                <h2 id="changes-panel-title" class="font-semibold">{{ copy.yourChanges }}</h2>
+                <p class="mt-1 text-sm leading-5 text-gray-600 dark:text-gray-300" aria-live="polite">
+                    {{ summary.books ? copy.booksEdited(summary.books) : copy.noChanges }}
+                    <template v-if="summary.chaptersAdded"> · {{ copy.chaptersAdded(summary.chaptersAdded) }}</template>
+                </p>
+            </div>
+            <p v-if="error" role="alert" class="mb-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
+            <button type="button" class="min-h-11 w-full rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700" @click="prepare">{{ copy.review }}</button>
+            <Link v-if="returnToWelcome" replace :href="reader.urls.dashboard" class="mt-1 flex min-h-11 items-center justify-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
+        </aside>
+        <footer v-if="editingBooks || reviewing" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800"
+            :class="{ 'lg:hidden': editingBooks }">
             <p v-if="error" role="alert" class="mb-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
             <div class="flex flex-wrap justify-end gap-2">
                 <Link v-if="returnToWelcome && !reviewing" replace :href="reader.urls.dashboard" class="mr-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
@@ -116,7 +131,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { applyWholeBibleMinimum, externalReadingCopy, parseChapters, type Section } from '@/external-reading';
+import { applyWholeBibleMinimum, externalReadingCopy, parseChapters, summarizeReadingChanges, type Section } from '@/external-reading';
 import PartialChapters from '@/components/PartialChapters.vue';
 import ReadingActionIcon from '@/components/ReadingActionIcon.vue';
 import { useLeaveWarning } from '@/useLeaveWarning';
@@ -155,6 +170,8 @@ const review = computed(() => rows.value.map(row => ({ ...row, ...entries.value[
     .filter(row => row.total || row.chapters.length || row.section.total || row.section.chapters.length));
 
 const changingBooks = ref(false);
+const editingBooks = computed(() => !changingBooks.value && step.value === 'books');
+const summary = computed(() => summarizeReadingChanges(rows.value));
 const includeExtra = ref(reader.includeDeuterocanonical);
 const collectionDirty = computed(() => changingBooks.value && includeExtra.value !== reader.includeDeuterocanonical);
 const collectionToggle = ref<HTMLInputElement>();

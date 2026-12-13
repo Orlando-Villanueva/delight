@@ -19,6 +19,24 @@ export function parseChapters(input: string, section: Section): number[] | null 
     return [...chapters].sort((a, b) => a - b);
 }
 
+export function summarizeReadingChanges(rows: { key: string; section: Section; total: number; input: string }[]) {
+    const books = new Set<string>();
+    let chaptersAdded = 0;
+
+    for (const row of rows) {
+        const unchangedChapters = row.input === row.section.chapters.join(', ');
+        if (row.total === row.section.total && unchangedChapters) continue;
+
+        books.add(row.key.split(':')[0]);
+        if (unchangedChapters) continue;
+
+        const chapters = parseChapters(row.input, row.section);
+        chaptersAdded += chapters?.filter(chapter => !row.section.chapters.includes(chapter)).length ?? 0;
+    }
+
+    return { books: books.size, chaptersAdded };
+}
+
 export function externalReadingCopy(locale: string) {
     const text = (english: string, french: string) => locale === 'fr' ? french : english;
 
@@ -97,6 +115,16 @@ export function externalReadingCopy(locale: string) {
         hint: text(
             'Count all complete readings outside Delight, including the shortcut. Enter 0 to remove a total.',
             'Comptez toutes les lectures complètes hors de Delight, y compris le raccourci. Saisissez 0 pour effacer un total.',
+        ),
+        yourChanges: text('Your changes', 'Vos modifications'),
+        noChanges: text('No changes yet.', 'Aucune modification pour l’instant.'),
+        booksEdited: (count: number) => text(
+            `${count} ${count === 1 ? 'book edited' : 'books edited'}`,
+            `${count} ${count === 1 ? 'livre modifié' : 'livres modifiés'}`,
+        ),
+        chaptersAdded: (count: number) => text(
+            `${count} ${count === 1 ? 'chapter added' : 'chapters added'}`,
+            `${count} ${count === 1 ? 'chapitre ajouté' : 'chapitres ajoutés'}`,
         ),
         review: text('Review totals', 'Vérifier les totaux'),
         confirm: text('Review past reading', 'Vérifier les lectures hors de Delight'),

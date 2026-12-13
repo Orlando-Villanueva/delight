@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyWholeBibleMinimum, parseChapters } from '../resources/js/external-reading.ts';
+import { applyWholeBibleMinimum, parseChapters, summarizeReadingChanges } from '../resources/js/external-reading.ts';
 
 const psalms = { name: 'Psalms', start: 1, end: 150, total: 0, chapters: [] };
 
@@ -28,4 +28,19 @@ test('changing a shortcut draft replaces its minimum without adding to manual or
     applyWholeBibleMinimum(rows, 2);
     assert.deepEqual(rows.map(row => row.total), [2, 5, 8]);
     assert.equal(rows[0].input, '1–3, 23');
+});
+
+
+test('the summary counts each edited book once and only newly selected chapters', () => {
+    const saved = { ...psalms, end: 12, total: 1, chapters: [4] };
+    const extra = { ...saved, start: 13, end: 14, chapters: [] };
+    const rows = [
+        { key: 'daniel:1', section: saved, total: 1, input: '4, 5, 5' },
+        { key: 'daniel:13', section: extra, total: 2, input: '13' },
+        { key: 'psalms:1', section: psalms, total: 1, input: '' },
+        { key: 'genesis:1', section: psalms, total: 0, input: '' },
+    ];
+    assert.deepEqual(summarizeReadingChanges(rows), { books: 2, chaptersAdded: 2 });
+    assert.deepEqual(summarizeReadingChanges([{ ...rows[0], input: '' }]), { books: 1, chaptersAdded: 0 });
+    assert.deepEqual(summarizeReadingChanges([{ ...rows[0], input: '15' }]), { books: 1, chaptersAdded: 0 });
 });
