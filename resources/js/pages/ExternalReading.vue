@@ -15,12 +15,8 @@
                             <p class="font-semibold">{{ readerCopy.selectedBooks(bookCount) }}</p>
                             <p class="text-xs text-gray-600 sm:text-sm dark:text-gray-300">{{ copy.collection(reader.includeDeuterocanonical) }}</p>
                         </div>
-                        <Link :href="reader.urls.settings + '#reading'" class="ml-auto inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">{{ copy.changeBooks }}</Link>
+                        <Link :href="reader.urls.settings + '#bible-collection'" class="ml-auto inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">{{ copy.changeBooks }}</Link>
                     </div>
-                    <label v-if="returnToWelcome" class="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
-                        <input v-model="confirmed" type="checkbox" required class="size-5 shrink-0 rounded accent-primary-600" />
-                        {{ copy.confirmBooks(bookCount) }}
-                    </label>
                 </div>
                 <fieldset aria-describedby="effect">
                     <legend class="mb-3 font-bold sm:text-lg">{{ copy.question }}</legend>
@@ -120,7 +116,6 @@ const initial = Math.max(1, Math.min(...rows.value.map(row => row.total)));
 const choice = ref<number | 'custom'>(initial > 3 ? 'custom' : initial);
 const custom = ref<number | ''>(initial > 3 ? initial : '');
 const whole = computed(() => choice.value === 'custom' ? custom.value : choice.value);
-const confirmed = ref(false);
 type Step = 'start' | 'books' | 'review';
 const step = ref<Step>(rows.value.some(row => row.total || row.input) ? 'books' : 'start');
 const reviewing = computed(() => step.value === 'review');

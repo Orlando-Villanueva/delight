@@ -29,10 +29,6 @@ export function externalReadingCopy(locale: string) {
         collection: (extended: boolean) => extended
             ? text('Includes Deuterocanonical books', 'Avec les livres deutérocanoniques')
             : text('Excludes Deuterocanonical books', 'Sans les livres deutérocanoniques'),
-        confirmBooks: (books: number) => text(
-            `Count each whole-Bible read toward all ${books} selected books.`,
-            `Compter chaque lecture complète de la Bible pour les ${books} livres sélectionnés.`,
-        ),
         help: text(
             'Only include reading you haven’t logged in Delight. It counts toward lifetime progress and completion badges. Your streak and history stay the same.',
             'Ajoutez uniquement les lectures absentes du journal Delight. Elles comptent pour votre progression et vos badges. Votre série et votre historique restent inchangés.',

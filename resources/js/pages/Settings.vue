@@ -29,7 +29,7 @@
                 <section id="reading" aria-labelledby="reading-title" class="border-t border-gray-200 pt-5 text-gray-900 dark:border-gray-700 dark:text-white">
                     <h2 id="reading-title" class="mb-3 text-lg font-semibold">{{ copy.readingGroup }}</h2>
                     <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
-                        <details class="group px-4">
+                        <details id="bible-collection" ref="collection" class="group px-4">
                             <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 focus-visible:outline-2">
                                 <ReadingActionIcon icon="book" />
                                 <span><span class="block font-semibold">{{ copy.bibleCollection }}</span>
@@ -134,7 +134,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { useLeaveWarning } from '@/useLeaveWarning';
 import ReadingActionIcon from '@/components/ReadingActionIcon.vue';
@@ -149,6 +149,14 @@ const copy = useReaderCopy();
 const form = useForm({ ...props.values });
 const confirmedValues = ref({ ...props.values });
 const collectionChanged = computed(() => form.include_deuterocanonical !== confirmedValues.value.include_deuterocanonical);
+
+const collection = ref<HTMLDetailsElement>();
+
+onMounted(() => {
+    if (window.location.hash !== '#bible-collection' || !collection.value) return;
+    collection.value.open = true;
+    collection.value.querySelector('summary')?.focus();
+});
 
 watch(() => props.values, (confirmed) => {
     if (form.processing) return;
