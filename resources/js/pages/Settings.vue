@@ -26,14 +26,14 @@
                     <p v-if="form.errors.preferred_locale" id="preferred_locale-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ form.errors.preferred_locale }}</p>
                     </div>
                 </section>
-                <section id="reading" aria-labelledby="reading-title" class="border-t border-gray-200 pt-5 dark:border-gray-700">
+                <section id="reading" aria-labelledby="reading-title" class="border-t border-gray-200 pt-5 text-gray-900 dark:border-gray-700 dark:text-white">
                     <h2 id="reading-title" class="mb-3 text-lg font-semibold">{{ copy.readingGroup }}</h2>
                     <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
                         <details class="px-4" :open="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical">
                             <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 focus-visible:outline-2">
                                 <ReadingActionIcon icon="book" />
                                 <span><span class="block font-semibold">{{ copy.bibleCollection }}</span>
-                                    <span class="block text-sm text-gray-600 dark:text-gray-300">{{ copy.selectedBooks(form.include_deuterocanonical ? 73 : 66) }}</span>
+                                    <span class="block text-sm text-gray-600 dark:text-gray-400">{{ copy.selectedBooks(form.include_deuterocanonical ? 73 : 66) }}</span>
                                 </span>
                                 <span aria-hidden="true" class="ml-auto text-xl">⌄</span>
                             </summary>
@@ -55,11 +55,11 @@
                                 ></span>
                             </label>
                         </details>
-                        <output v-if="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical" class="block p-4 text-sm text-gray-600 dark:text-gray-300">{{ copy.saveCollection }}</output>
+                        <output v-if="form.include_deuterocanonical !== confirmedValues.include_deuterocanonical" class="block p-4 text-sm text-gray-600 dark:text-gray-400">{{ copy.saveCollection }}</output>
                         <Link v-else :href="page.props.reader.urls.externalReading" class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-gray-50 focus-visible:outline-2 dark:hover:bg-gray-700">
                             <ReadingActionIcon icon="history" />
                             <span><span class="block font-semibold">{{ copy.externalReading }}</span>
-                                <span class="block text-sm text-gray-600 dark:text-gray-300">{{ copy.pastReadingHelp }}</span>
+                                <span class="block text-sm text-gray-600 dark:text-gray-400">{{ copy.pastReadingHelp }}</span>
                             </span>
                             <span aria-hidden="true" class="ml-auto text-xl">›</span>
                         </Link>
