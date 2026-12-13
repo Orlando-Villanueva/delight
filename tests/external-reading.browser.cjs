@@ -3,16 +3,19 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { openReadingLog } = require('./Support/reading-log-browser.cjs');
 
-async function openBookTotals(context) {
+async function openChoices(context) {
     const page = await openReadingLog(context);
     await page.goto(new URL('/settings', page.url()).href);
     await page.locator('#reading a').click();
-    await page.getByRole('button', { name: 'Review book totals' }).click();
+    await page.getByRole('heading', { name: 'What have you read?' }).waitFor();
+    assert.equal(await page.getByRole('radio').count(), 0);
     return page;
 }
 
 async function reviewDraft(context) {
-    const page = await openBookTotals(context);
+    const page = await openChoices(context);
+    await page.getByRole('button', { name: /^The whole Bible/ }).click();
+    await page.getByRole('button', { name: 'Review book totals' }).click();
     await page.getByLabel('Genesis · Total').fill('5');
     await page.getByRole('button', { name: 'Review totals' }).click();
     await page.getByRole('button', { name: 'Save totals' }).waitFor();
@@ -24,7 +27,9 @@ function warnsBeforeUnload(page) {
 }
 
 test('chapter picker toggles, clears and reviews a reverse range for Genesis', async context => {
-    const page = await openBookTotals(context);
+    const page = await openChoices(context);
+    await page.getByRole('button', { name: /^Books and chapters/ }).click();
+    assert.equal(await page.getByLabel('Genesis · Total').inputValue(), '0');
     await page.getByRole('searchbox', { name: 'Find a book' }).fill('Genesis');
     await page.getByText('Partial chapters', { exact: true }).click();
     const picker = page.getByRole('group', { name: 'Genesis · Partial chapters' });

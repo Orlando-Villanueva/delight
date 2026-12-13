@@ -55,9 +55,16 @@ export function externalReadingCopy(locale: string) {
             'Les totaux supérieurs et les chapitres partiels sont conservés. Vous pourrez ajuster chaque livre avant d’enregistrer.',
         ),
         individual: text('Choose individual books instead', 'Choisir les livres un par un'),
-        individualHelp: text(
-            'Enter completed books, chapter ranges or single chapters.',
-            'Ajoutez des livres terminés, des plages de chapitres ou des chapitres isolés.',
+        entryQuestion: text('What have you read?', 'Qu’avez-vous lu ?'),
+        booksPath: text('Books and chapters', 'Livres et chapitres'),
+        wholePath: text('The whole Bible', 'La Bible entière'),
+        wholeHelp: text(
+            'Add one or more complete Bible readings. You can add extra books and chapters afterward.',
+            'Ajoutez une ou plusieurs lectures de la Bible entière. Vous pourrez ensuite ajouter d’autres livres et chapitres.',
+        ),
+        booksHelp: text(
+            'Choose books you’ve finished or just the chapters you’ve read.',
+            'Choisissez les livres que vous avez terminés ou simplement les chapitres que vous avez lus.',
         ),
         shortcut: text('Use the whole Bible shortcut', 'Utiliser le raccourci pour la Bible entière'),
         start: text('Review book totals', 'Vérifier les totaux par livre'),

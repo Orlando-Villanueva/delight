@@ -21,8 +21,8 @@
                 <button type="submit" :disabled="saving || !collectionDirty" class="min-h-11 rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">{{ copy.saveBooks }}</button>
             </div>
         </form>
-        <template v-else-if="step === 'start'">
-            <form class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-700 dark:bg-gray-800" @submit.prevent="apply">
+        <template v-else-if="step === 'start' || step === 'shortcut'">
+            <section class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-700 dark:bg-gray-800">
                 <div role="group" aria-labelledby="collection-summary" class="border-b border-gray-200 pb-4 dark:border-gray-700">
                     <div class="flex items-center gap-3">
                         <ReadingActionIcon icon="book" class="hidden sm:block" />
@@ -34,39 +34,47 @@
                         <Link v-else :href="reader.urls.settings + '#bible-collection'" class="ml-auto inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300">{{ copy.changeBooks }}</Link>
                     </div>
                 </div>
-                <fieldset aria-describedby="effect">
-                    <legend class="mb-3 font-bold sm:text-lg">{{ copy.question }}</legend>
-                    <div class="grid grid-cols-4 gap-1.5 sm:gap-3">
-                        <label v-for="option in options" :key="option" class="relative cursor-pointer">
-                            <input v-model="choice" type="radio" name="bible-total" :value="option" class="peer sr-only" />
-                            <span class="flex min-h-12 items-center justify-center rounded-lg border border-gray-300 text-sm font-semibold peer-checked:border-primary-600 peer-checked:bg-primary-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 sm:text-base dark:border-gray-600">{{ option === 'custom' ? copy.custom : option }}</span>
+                <template v-if="step === 'start'">
+                    <h2 class="text-lg font-semibold">{{ copy.entryQuestion }}</h2>
+                    <button v-for="path in paths" :key="path.step" type="button"
+                        class="flex w-full items-center justify-between gap-3 rounded-xl border border-gray-300 p-4 text-left hover:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-gray-600 dark:hover:border-primary-300"
+                        @click="changeStep(path.step)">
+                        <span>
+                            <span class="block font-semibold">{{ path.label }}</span>
+                            <span class="mt-1 block text-sm text-gray-600 dark:text-gray-300">{{ path.help }}</span>
+                        </span>
+                        <span aria-hidden="true" class="text-xl text-primary-700 dark:text-primary-300">›</span>
+                    </button>
+                </template>
+                <form v-else class="space-y-4" @submit.prevent="apply">
+                    <fieldset aria-describedby="effect">
+                        <legend class="mb-3 font-bold sm:text-lg">{{ copy.question }}</legend>
+                        <div class="grid grid-cols-4 gap-1.5 sm:gap-3">
+                            <label v-for="option in options" :key="option" class="relative cursor-pointer">
+                                <input v-model="choice" type="radio" name="bible-total" :value="option" class="peer sr-only" />
+                                <span class="flex min-h-12 items-center justify-center rounded-lg border border-gray-300 text-sm font-semibold peer-checked:border-primary-600 peer-checked:bg-primary-600 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 sm:text-base dark:border-gray-600">{{ option === 'custom' ? copy.custom : option }}</span>
+                            </label>
+                        </div>
+                        <label v-if="choice === 'custom'" class="mt-3 flex items-center gap-2 rounded-lg border border-gray-300 px-3 focus-within:border-primary-600 focus-within:ring-2 focus-within:ring-primary-300 dark:border-gray-600">
+                            <input id="whole" v-model="custom" type="number" min="1" :max="maxTotal" required inputmode="numeric" class="min-h-12 w-20 flex-1 border-none bg-transparent font-semibold focus:outline-none focus:ring-0" />
+                            <span class="text-right text-sm text-gray-600 dark:text-gray-300">{{ copy.customLabel }}</span>
                         </label>
+                    </fieldset>
+                    <div id="effect" class="rounded-lg bg-primary-50 p-3 text-sm sm:p-4 dark:bg-primary-900/30">
+                        <p aria-live="polite" class="font-semibold text-primary-900 dark:text-primary-200">{{ whole && Number.isInteger(whole) && whole > 0 && whole <= maxTotal ? copy.minimum(whole, bookCount) : copy.customLabel + ' (1–' + maxTotal + ')' }}</p>
+                        <p class="mt-1 text-gray-700 dark:text-gray-300">{{ copy.effect }}</p>
                     </div>
-                    <label v-if="choice === 'custom'" class="mt-3 flex items-center gap-2 rounded-lg border border-gray-300 px-3 focus-within:border-primary-600 focus-within:ring-2 focus-within:ring-primary-300 dark:border-gray-600">
-                        <input id="whole" v-model="custom" type="number" min="1" :max="maxTotal" required inputmode="numeric" class="min-h-12 w-20 flex-1 border-none bg-transparent font-semibold focus:outline-none focus:ring-0" />
-                        <span class="text-right text-sm text-gray-600 dark:text-gray-300">{{ copy.customLabel }}</span>
-                    </label>
-                </fieldset>
-                <div id="effect" class="rounded-lg bg-primary-50 p-3 text-sm sm:p-4 dark:bg-primary-900/30">
-                    <p aria-live="polite" class="font-semibold text-primary-900 dark:text-primary-200">{{ whole && Number.isInteger(whole) && whole > 0 && whole <= maxTotal ? copy.minimum(whole, bookCount) : copy.customLabel + ' (1–' + maxTotal + ')' }}</p>
-                    <p class="mt-1 text-gray-700 dark:text-gray-300">{{ copy.effect }}</p>
-                </div>
-                <button type="submit" class="min-h-12 w-full rounded-lg bg-primary-600 px-3 font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2">{{ copy.start }} <span aria-hidden="true">→</span></button>
-            </form>
-            <button type="button" class="flex w-full items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4 text-left hover:border-primary-400 sm:px-6 dark:border-gray-700 dark:bg-gray-800" @click="changeStep('books')">
-                <span>
-                    <span class="block font-semibold">{{ copy.individual }}</span>
-                    <span class="block text-sm text-gray-600 dark:text-gray-300">{{ copy.individualHelp }}</span>
-                </span>
-                <span aria-hidden="true" class="text-xl text-primary-700 dark:text-primary-300">›</span>
-            </button>
+                    <button type="submit" class="min-h-12 w-full rounded-lg bg-primary-600 px-3 font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2">{{ copy.start }} <span aria-hidden="true">→</span></button>
+                    <button type="button" class="min-h-11 w-full text-sm font-semibold text-primary-700 underline dark:text-primary-300" @click="changeStep('books')">{{ copy.individual }}</button>
+                </form>
+            </section>
             <p class="text-center text-sm text-gray-600 dark:text-gray-300">{{ copy.unsaved }}</p>
             <Link v-if="returnToWelcome" replace :href="reader.urls.dashboard" class="flex min-h-11 items-center justify-center text-sm underline">{{ copy.skip }}</Link>
         </template>
         <section v-else-if="step === 'books'" class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800">
             <div class="flex flex-wrap items-center justify-between gap-x-3">
                 <h2 class="text-lg font-semibold">{{ copy.totals }}</h2>
-                <button type="button" class="min-h-11 text-sm font-semibold text-primary-700 underline dark:text-primary-300" @click="changeStep('start')">{{ copy.shortcut }}</button>
+                <button type="button" class="min-h-11 text-sm font-semibold text-primary-700 underline dark:text-primary-300" @click="changeStep('shortcut')">{{ copy.shortcut }}</button>
             </div>
             <p class="text-sm text-gray-600 dark:text-gray-300">{{ readerCopy.selectedBooks(bookCount) }} · {{ copy.collection(reader.includeDeuterocanonical) }}</p>
             <p class="my-2 text-sm leading-6 text-gray-600 dark:text-gray-300">{{ copy.hint }}</p>
@@ -94,7 +102,7 @@
                 </li>
             </ul>
         </section>
-        <footer v-if="step !== 'start'" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
+        <footer v-if="step === 'books' || reviewing" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800">
             <p v-if="error" role="alert" class="mb-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
             <div class="flex flex-wrap justify-end gap-2">
                 <Link v-if="returnToWelcome && !reviewing" replace :href="reader.urls.dashboard" class="mr-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
@@ -132,7 +140,11 @@ const initial = Math.max(1, Math.min(...rows.value.map(row => row.total)));
 const choice = ref<number | 'custom'>(initial > 3 ? 'custom' : initial);
 const custom = ref<number | ''>(initial > 3 ? initial : '');
 const whole = computed(() => choice.value === 'custom' ? custom.value : choice.value);
-type Step = 'start' | 'books' | 'review';
+type Step = 'start' | 'shortcut' | 'books' | 'review';
+const paths = [
+    { step: 'books', label: copy.booksPath, help: copy.booksHelp },
+    { step: 'shortcut', label: copy.wholePath, help: copy.wholeHelp },
+] as const;
 const step = ref<Step>(rows.value.some(row => row.total || row.input) ? 'books' : 'start');
 const reviewing = computed(() => step.value === 'review');
 const saving = ref(false);
