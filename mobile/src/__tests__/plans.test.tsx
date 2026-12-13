@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { type PropsWithChildren } from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, AppState, Text } from 'react-native';
 
 import { ApiError } from '@/api/api-error';
 import type { Plan } from '@/api/plans';
@@ -152,4 +152,39 @@ it('uses the refreshed progress after logging and leaves Home, Log and History r
   expect(await screen.findByText('Past readings')).toBeOnTheScreen();
   await fireEvent.press(screen.getByLabelText('Home tab'));
   expect(await screen.findByText('Dashboard')).toBeOnTheScreen();
+});
+
+it.each(['valid', 'removed', 'subscribed'])('reconciles a %s starting day on foreground refetch', async (scenario) => {
+  const listeners = new Set<(state: 'background' | 'active') => void>();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((event, listener) => {
+    if (event === 'change') listeners.add(listener);
+    return { remove: () => { listeners.delete(listener); } };
+  });
+  await openTab();
+  await fireEvent.press(await screen.findByText('Genesis'));
+  await waitFor(() => expect(screen.getByText('Start plan')).toBeEnabled());
+  await fireEvent.press(screen.getByText('Choose starting day'));
+  await fireEvent.press(await screen.findByText('Day 4 · Genesis 2'));
+  expect(await screen.findByText('Start on day 4 · Genesis 2')).toBeOnTheScreen();
+
+  await act(async () => { listeners.forEach((listener) => listener('background')); });
+  const updated = scenario === 'subscribed' ? active : {
+    ...plan, start_days: scenario === 'removed' ? [plan.start_days[0]] : plan.start_days,
+  };
+  request.mockResolvedValueOnce({ data: {
+    date: '2026-06-02', revision: 'fresh', plans: [{ ...updated, description: 'Refreshed catalog' }],
+  } });
+  await act(async () => { listeners.forEach((listener) => listener('active')); });
+  expect(await screen.findByText(/Refreshed catalog/)).toBeOnTheScreen();
+  if (scenario === 'subscribed') {
+    expect(screen.queryByText('Choose starting day')).toBeNull();
+    expect(screen.getByText('Return to Today')).toBeOnTheScreen();
+    return;
+  }
+  const expected = scenario === 'valid' ? 4 : 1;
+  expect(screen.getByText(new RegExp(`Start on day ${expected} ·`))).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Start plan'));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/api/v1/plans/genesis', {
+    method: 'POST', body: { action: 'start', start_day: expected, revision: 'fresh' },
+  }));
 });

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/api-error';
-import type { Plan, PlanAction, StartDay } from '@/api/plans';
+import type { Plan, PlanAction } from '@/api/plans';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { usePlans } from '@/hooks/use-plans';
 import { themeTokens } from '@/theme/tokens';
@@ -112,7 +112,10 @@ function Details({ plan, active, busy, save }: PlanProps & { active?: Plan }) {
   const { colors } = useTheme();
   const router = useRouter();
   const [choosing, setChoosing] = useState(false);
-  const [selected, setSelected] = useState<StartDay | undefined>(plan.start_days[0]);
+  const [chosenDay, setChosenDay] = useState<number>();
+  const choice = plan.start_days.find((item) => item.day === chosenDay);
+  if (chosenDay !== undefined && !choice) setChosenDay(undefined);
+  const selected = plan.subscription ? undefined : choice ?? plan.start_days[0];
   const sub = plan.subscription;
 
   function begin() {
@@ -161,7 +164,7 @@ function Details({ plan, active, busy, save }: PlanProps & { active?: Plan }) {
                 <Action
                   label={`Day ${item.day} · ${item.label}`}
                   primary={item.day === selected.day}
-                  onPress={() => { setSelected(item); setChoosing(false); }}
+                  onPress={() => { setChosenDay(item.day); setChoosing(false); }}
                 />
               )}
             />
@@ -250,7 +253,7 @@ export function PlansScreen({ catalog, slug }: { catalog?: boolean; slug?: strin
     if (!state) return <ActivityIndicator accessibilityLiveRegion="polite" accessibilityLabel="Loading plans" />;
     if (slug) {
       return detail
-        ? <Details key={state.revision} plan={detail} active={active} busy={busy} save={save} />
+        ? <Details key={`${detail.slug}:${detail.subscription?.id ?? 'new'}`} plan={detail} active={active} busy={busy} save={save} />
         : <Heading title="This plan is no longer available." />;
     }
     if (catalog || !active) return <Catalog plans={state.plans} />;
