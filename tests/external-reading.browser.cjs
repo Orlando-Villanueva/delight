@@ -106,3 +106,83 @@ test('leaving during a pending save warns and ignores a late success after unmou
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(new URL(page.url()).pathname, '/settings');
 });
+
+// Use a fresh onboarding account with the default 66-book collection.
+test('changing the collection from Welcome preserves a draft until the server confirms the change', async context => {
+    const page = await openReadingLog(context);
+    const editor = new URL('/external-reading?from=welcome', page.url());
+    const settings = new URL('/settings', editor);
+    await page.goto(editor.href);
+    await page.getByRole('button', { name: /^Books and chapters/ }).click();
+    const genesis = page.getByLabel('Genesis · Total');
+    await genesis.fill('5');
+    await page.getByRole('button', { name: 'Use the whole Bible shortcut' }).click();
+
+    const replies = [{ status: 503 }, { status: 200, json: { include_deuterocanonical: false } }];
+    let requests = 0;
+    let realRequest;
+    await page.route('**/settings', async route => {
+        if (route.request().method() !== 'PATCH') return route.continue();
+        const reply = replies[requests++];
+        if (reply) return route.fulfill(reply);
+        realRequest = route.request();
+        return route.continue();
+    });
+
+    const change = page.getByRole('button', { name: 'Change books' });
+    const include = page.getByRole('checkbox', { name: 'Include deuterocanonical books' });
+    const save = page.getByRole('button', { name: 'Save collection' });
+    const openCollection = async () => {
+        await change.click();
+        assert.equal(await include.isChecked(), false);
+        await include.check();
+    };
+    const confirm = async accept => {
+        let message;
+        page.once('dialog', dialog => {
+            message = dialog.message();
+            return accept ? dialog.accept() : dialog.dismiss();
+        });
+        await save.click();
+        assert.match(message ?? '', /discard your unsaved reading edits/i);
+    };
+
+    await openCollection();
+    await confirm(false);
+    assert.equal(requests, 0);
+
+    for (const { status } of replies) {
+        const response = page.waitForResponse(result =>
+            result.url() === settings.href && result.request().method() === 'PATCH' && result.status() === status);
+        await confirm(true);
+        await response;
+        await page.getByRole('alert').waitFor();
+        assert.ok(await save.isEnabled());
+        assert.ok(await include.isChecked());
+
+        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await page.getByRole('button', { name: 'Choose individual books instead' }).click();
+        assert.equal(await genesis.inputValue(), '5');
+        await page.getByRole('button', { name: 'Use the whole Bible shortcut' }).click();
+        await openCollection();
+    }
+
+    try {
+        await confirm(true);
+        await page.getByRole('heading', { name: 'What have you read?' }).waitFor();
+        assert.equal(requests, 3);
+        assert.deepEqual(realRequest.postDataJSON(), { include_deuterocanonical: true });
+        assert.equal(page.url(), editor.href);
+        assert.equal(await page.getByText('73 books selected', { exact: true }).count(), 1);
+        await page.getByRole('button', { name: /^Books and chapters/ }).click();
+        assert.equal(await genesis.inputValue(), '0');
+    } finally {
+        if (realRequest) {
+            const restored = await page.request.patch(settings.href, {
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': realRequest.headers()['x-csrf-token'] },
+                data: { include_deuterocanonical: false },
+            });
+            assert.equal((await restored.json()).include_deuterocanonical, false);
+        }
+    }
+});

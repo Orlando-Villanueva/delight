@@ -9,7 +9,8 @@ async function openReadingLog(testContext) {
 
     testContext.after(() => browser.close());
 
-    const page = await browser.newPage({ ...devices['iPhone 15'], locale: 'en' });
+    // Requests in these tests must not bypass Playwright routes through the PWA worker.
+    const page = await browser.newPage({ ...devices['iPhone 15'], locale: 'en', serviceWorkers: 'block' });
     page.setDefaultTimeout(5000);
     await page.goto(readingUrl.href);
     assert.equal(new URL(page.url()).origin, readingUrl.origin);
