@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Contracts\ReadingLogInterface;
 use App\Services\BibleReferenceService;
 use App\Services\BookProgressService;
+use App\Services\ExternalReadingService;
 use App\Services\ReadingCalendarService;
 use App\Services\ReadingLogService;
 use App\Services\UserStatisticsService;
@@ -24,7 +25,7 @@ class UserStatisticsServiceTest extends TestCase
         $this->service = new UserStatisticsService(
             $this->readingLogService,
             new ReadingCalendarService,
-            new BookProgressService(new BibleReferenceService)
+            new BookProgressService(new BibleReferenceService, new ExternalReadingService(new BibleReferenceService))
         );
     }
 

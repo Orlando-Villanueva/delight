@@ -17,7 +17,7 @@ class HandleReaderInertiaRequests extends Middleware
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->is('dashboard', 'feedback', 'settings', 'logs/create', 'logs', 'logs/*', 'achievements', 'recap/'.AnnualRecapService::VUE_RECAP_YEAR, 'plans', 'plans/*', 'onboarding/*')) {
+        if (! $request->is('dashboard', 'external-reading', 'feedback', 'settings', 'logs/create', 'logs', 'logs/*', 'achievements', 'recap/'.AnnualRecapService::VUE_RECAP_YEAR, 'plans', 'plans/*', 'onboarding/*')) {
             return $next($request);
         }
 
@@ -70,6 +70,7 @@ class HandleReaderInertiaRequests extends Middleware
                         'isRead' => (bool) $announcement->is_read,
                     ]),
                 'urls' => [
+                    'externalReading' => route('external-reading.edit'),
                     'dashboard' => route('dashboard'), 'plans' => app(ReadingPlanService::class)->getSmartPlansUrl($user),
                     'log' => route('logs.create'), 'history' => route('logs.index'),
                     'settings' => route('settings.edit'), 'achievements' => route('achievements.index'),

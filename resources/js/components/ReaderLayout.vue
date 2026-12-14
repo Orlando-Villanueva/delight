@@ -1,5 +1,12 @@
 <template>
-    <div class="flex [--reader-header-height:4rem]" :class="isLogReading ? 'min-h-dvh lg:h-dvh' : 'h-dvh'">
+    <div v-if="page.component === 'ExternalReading' && page.props.returnToWelcome" class="min-h-dvh px-mobile-safe pb-8">
+        <header class="mx-auto flex max-w-[44rem] items-center gap-2 py-4 text-lg font-semibold text-gray-900 dark:text-white">
+            <img :src="reader.logoUrl" alt="" class="size-8" />
+            {{ reader.appName }}
+        </header>
+        <main><slot /></main>
+    </div>
+    <div v-else class="flex [--reader-header-height:4rem]" :class="isLogReading ? 'min-h-dvh lg:h-dvh' : 'h-dvh'">
         <aside
             class="hidden shrink-0 flex-col border-r border-gray-200/70 overflow-hidden bg-white pt-[calc(var(--reader-header-height)+0.75rem)] transition-[width] motion-reduce:transition-none dark:border-gray-700/70 dark:bg-gray-800 lg:flex"
             :class="collapsed ? 'w-16' : 'w-64'"

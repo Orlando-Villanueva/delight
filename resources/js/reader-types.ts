@@ -24,6 +24,7 @@ export type SettingsProps = {
 
 export type ReaderUrls = {
     dashboard: string;
+    externalReading: string;
     plans: string;
     log: string;
     history: string;

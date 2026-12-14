@@ -8,7 +8,7 @@
         <form
             ref="element"
             :aria-busy="form.processing"
-            class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+            class="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800"
             @submit.prevent="save"
         >
             <fieldset :disabled="form.processing || deviceBusy" class="space-y-6">
@@ -26,23 +26,51 @@
                     <p v-if="form.errors.preferred_locale" id="preferred_locale-error" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ form.errors.preferred_locale }}</p>
                     </div>
                 </section>
-                <label class="flex min-h-11 items-start justify-between gap-6 border-t border-gray-200 pt-6 dark:border-gray-700">
-                    <span class="space-y-2">
-                        <span class="block text-lg font-semibold text-gray-900 dark:text-white">{{ copy.deuterocanonical }}</span>
-                        <span id="canon-help" class="block text-sm leading-6 text-gray-600 dark:text-gray-400">{{ copy.deuterocanonicalHelp }}</span>
-                    </span>
-                    <input
-                        v-model="form.include_deuterocanonical"
-                        type="checkbox"
-                        name="include_deuterocanonical"
-                        :aria-label="copy.includeDeuterocanonical"
-                        aria-describedby="canon-help"
-                        class="peer sr-only"
-                    />
-                    <span
-                        class="relative mt-1 h-6 w-11 shrink-0 rounded-full bg-gray-200 after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all peer-checked:bg-primary-600 peer-checked:after:translate-x-full peer-focus:ring-4 peer-focus:ring-primary-300 dark:bg-gray-700 dark:peer-focus:ring-primary-800"
-                    ></span>
-                </label>
+                <section id="reading" aria-labelledby="reading-title" class="border-t border-gray-200 pt-5 text-gray-900 dark:border-gray-700 dark:text-white">
+                    <h2 id="reading-title" class="mb-3 text-lg font-semibold">{{ copy.readingGroup }}</h2>
+                    <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+                        <details id="bible-collection" ref="collection" class="group px-4">
+                            <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 focus-visible:outline-2">
+                                <ReadingActionIcon icon="book" />
+                                <span><span class="block font-semibold">{{ copy.bibleCollection }}</span>
+                                    <span class="block text-sm text-gray-600 dark:text-gray-400">{{ copy.selectedBooks(form.include_deuterocanonical ? 73 : 66) }}</span>
+                                </span>
+                                <svg aria-hidden="true" viewBox="0 0 20 20" class="ml-auto size-5 shrink-0 group-open:rotate-180 motion-safe:transition-transform">
+                                    <path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" />
+                                </svg>
+                            </summary>
+                            <label class="flex min-h-11 items-start justify-between gap-4 py-3">
+                                <span class="space-y-2">
+                                    <span class="block text-sm font-semibold text-gray-900 dark:text-white">{{ copy.deuterocanonical }}</span>
+                                    <span id="canon-help" class="block text-sm leading-6 text-gray-600 dark:text-gray-400">{{ copy.deuterocanonicalHelp }}</span>
+                                </span>
+                                <input
+                                    v-model="form.include_deuterocanonical"
+                                    type="checkbox"
+                                    name="include_deuterocanonical"
+                                    :aria-label="copy.includeDeuterocanonical"
+                                    aria-describedby="canon-help"
+                                    class="peer sr-only"
+                                />
+                                <span
+                                    class="relative mt-1 h-6 w-11 shrink-0 rounded-full bg-gray-200 after:absolute after:start-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all peer-checked:bg-primary-600 peer-checked:after:translate-x-full peer-focus:ring-4 peer-focus:ring-primary-300 dark:bg-gray-700 dark:peer-focus:ring-primary-800"
+                                ></span>
+                            </label>
+                        </details>
+                        <component :is="collectionChanged ? 'div' : Link"
+                            :href="collectionChanged ? undefined : page.props.reader.urls.externalReading"
+                            :aria-disabled="collectionChanged || undefined"
+                            :class="collectionChanged ? 'cursor-not-allowed bg-gray-50 dark:bg-gray-900' : 'hover:bg-gray-50 dark:hover:bg-gray-700'"
+                            class="flex min-h-14 items-center gap-3 rounded-b-xl px-4 py-3 focus-visible:outline-2">
+                            <ReadingActionIcon icon="history" />
+                            <span><span class="block font-semibold">{{ copy.externalReading }}</span>
+                                <output v-if="collectionChanged" class="block text-sm text-gray-600 dark:text-gray-400">{{ copy.saveCollection }}</output>
+                                <span v-else class="block text-sm text-gray-600 dark:text-gray-400">{{ copy.pastReadingHelp }}</span>
+                            </span>
+                            <span v-if="!collectionChanged" aria-hidden="true" class="ml-auto text-xl">›</span>
+                        </component>
+                    </div>
+                </section>
                 </div>
                 <BrowserReminders :key="page.props.reader.locale" :config="push" :csrf-token="page.props.reader.csrfToken" @busy="deviceBusy = $event" />
                 <section aria-labelledby="reminder-schedule-title" class="border-t border-gray-200 pt-6 dark:border-gray-700">
@@ -106,9 +134,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { useLeaveWarning } from '@/useLeaveWarning';
+import ReadingActionIcon from '@/components/ReadingActionIcon.vue';
 import BrowserReminders from '@/components/BrowserReminders.vue';
 import type { ReaderPageProps, SettingsProps } from '@/reader-types';
 import { useReaderCopy } from '@/reader-copy';
@@ -119,6 +148,15 @@ const page = usePage<ReaderPageProps>();
 const copy = useReaderCopy();
 const form = useForm({ ...props.values });
 const confirmedValues = ref({ ...props.values });
+const collectionChanged = computed(() => form.include_deuterocanonical !== confirmedValues.value.include_deuterocanonical);
+
+const collection = ref<HTMLDetailsElement>();
+
+onMounted(() => {
+    if (window.location.hash !== '#bible-collection' || !collection.value) return;
+    collection.value.open = true;
+    collection.value.querySelector('summary')?.focus();
+});
 
 watch(() => props.values, (confirmed) => {
     if (form.processing) return;

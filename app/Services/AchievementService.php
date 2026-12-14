@@ -32,14 +32,14 @@ class AchievementService
     /**
      * @return array{awarded: int, skipped_duplicates: int, updated_completion_dates: int, would_award: int, would_award_by_key: array<string, int>, would_update_completion_dates: int, would_update_completion_dates_by_key: array<string, int>, candidates: Collection<int, array<string, mixed>>, awarded_achievements: Collection<int, UserAchievement>}
      */
-    public function evaluateAndAward(User $user, bool $dryRun = false, bool $reconcileExistingCompletionDates = false): array
+    public function evaluateAndAward(User $user, bool $dryRun = false, bool $reconcileExistingCompletionDates = false, bool $lifetimeOnly = false): array
     {
         $existingContexts = $user->achievements()
             ->get(['id', 'achievement_key', 'context_key', 'earned_at', 'completed_on', 'metadata'])
             ->mapWithKeys(fn (UserAchievement $achievement): array => [
                 $achievement->achievement_key.'|'.$achievement->context_key => $achievement,
             ]);
-        $candidates = $this->buildAwardCandidates($user, $existingContexts, $reconcileExistingCompletionDates);
+        $candidates = $this->buildAwardCandidates($user, $existingContexts, $reconcileExistingCompletionDates, $lifetimeOnly);
         $awardedAchievements = collect();
         $awarded = 0;
         $skippedDuplicates = 0;
@@ -613,14 +613,15 @@ class AchievementService
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    private function buildAwardCandidates(User $user, Collection $existingContexts, bool $reconcileExistingCompletionDates): Collection
+    private function buildAwardCandidates(User $user, Collection $existingContexts, bool $reconcileExistingCompletionDates, bool $lifetimeOnly): Collection
     {
         $definitions = $this->definitions();
-        $readingDates = $this->readingDates($user);
+        $readingDates = $lifetimeOnly ? collect() : $this->readingDates($user);
         $distinctReadingDays = $readingDates->count();
         $longestStreak = $this->longestStreak($readingDates);
         $includeDeuterocanonical = $user->includesDeuterocanonicalBooks();
-        $overallProgress = $this->bookProgressService->getOverallProgress($user);
+        $external = $this->bookProgressService->externalOccurrences($user);
+        $overallProgress = $this->bookProgressService->getOverallProgress($user, $external);
         $existingCompletionRequirements = $reconcileExistingCompletionDates
             ? $this->existingCompletionDateRequirements($existingContexts)
             : collect();
@@ -629,17 +630,24 @@ class AchievementService
             fn (array $requirement): Collection => $requirement['books']
                 ->flatMap(fn (Collection $books): Collection => $books->pluck('book_id'))
         );
-        $completionDates = $this->completionDatesByChapter(
+        $numbers = $completionDateRequirements['completion_numbers'];
+        // On import, only complete passes supported by logs alone can have dates.
+        // Later logs build on the same external snapshot used to count lifetime passes.
+        $offsets = $lifetimeOnly || $numbers->isEmpty() ? collect() : $external;
+        // A lifetime pass can require different dated ranks for different chapters.
+        $ranks = $offsets->unique()->flatMap(fn (int $offset) => $numbers->map(fn (int $number) => $number - $offset));
+        $dated = $this->completionDatesByChapter(
             $user,
-            $completionDateRequirements['book_ids']
-                ->concat($existingBookIds)
-                ->unique()
-                ->values(),
-            $completionDateRequirements['completion_numbers']
-                ->concat($existingCompletionRequirements->pluck('completion_number'))
-                ->unique()
-                ->values()
+            $completionDateRequirements['book_ids']->concat($existingBookIds)->unique()->values(),
+            $numbers->concat($ranks)->concat($existingCompletionRequirements->pluck('completion_number'))
+                ->filter(fn (int $rank): bool => $rank > 0)->unique()->values()
         );
+        // Preserve the original dated ranks for legacy award reconciliation.
+        $completionDates = $dated->all();
+        foreach ($offsets as $key => $amount) {
+            $completionDates[$key]['external'] = $amount;
+        }
+        $completionDates = collect($completionDates);
         $bibleProgress = $this->bibleProgress($overallProgress);
         $candidates = collect();
 
@@ -677,7 +685,7 @@ class AchievementService
         $this->bookCompletionCandidates($overallProgress, $includeDeuterocanonical, $completionDates, $existingContexts)->each(fn (array $candidate) => $candidates->push($candidate));
         $this->testamentCompletionCandidates($overallProgress, $completionDates, $existingContexts)->each(fn (array $candidate) => $candidates->push($candidate));
         $this->bibleCompletionCandidates($overallProgress, $includeDeuterocanonical, $completionDates, $existingContexts)->each(fn (array $candidate) => $candidates->push($candidate));
-        $this->existingCompletionDateCandidates($existingCompletionRequirements, $completionDates)->each(fn (array $candidate) => $candidates->push($candidate));
+        $this->existingCompletionDateCandidates($existingCompletionRequirements, $dated)->each(fn (array $candidate) => $candidates->push($candidate));
 
         return $candidates->sortBy([
             ['sort_order', 'asc'],
@@ -824,7 +832,7 @@ class AchievementService
                             $existingContexts
                         );
 
-                        if ($completedOn === null) {
+                        if ($completedOn === null && $existingContexts->has('book_completed|'.$contextKey)) {
                             return null;
                         }
 
@@ -835,12 +843,13 @@ class AchievementService
                                 'book_id' => $book['book_id'],
                                 'book_name' => $bookName,
                                 'completion_number' => $completionNumber,
+                                ...($completedOn === null ? ['undated' => true] : []),
                             ],
                             [
                                 'display_name' => "Completed {$bookName}",
                                 'description' => "You completed {$bookName}.",
                                 'sort_order' => 100 + $book['book_id'],
-                                'completed_on' => $completedOn->toDateString(),
+                                'completed_on' => $completedOn?->toDateString(),
                             ]
                         );
                     })
@@ -873,7 +882,7 @@ class AchievementService
                             $existingContexts
                         );
 
-                        if ($completedOn === null) {
+                        if ($completedOn === null && $existingContexts->has('testament_completed|'.$contextKey)) {
                             return null;
                         }
 
@@ -884,11 +893,12 @@ class AchievementService
                                 'testament' => $testament['key'],
                                 'label' => $testament['label'],
                                 'completion_number' => $completionNumber,
+                                ...($completedOn === null ? ['undated' => true] : []),
                             ],
                             [
                                 'display_name' => "Completed the {$testament['label']}",
                                 'description' => "You completed every book in the {$testament['label']}.",
-                                'completed_on' => $completedOn->toDateString(),
+                                'completed_on' => $completedOn?->toDateString(),
                             ]
                         );
                     })
@@ -928,7 +938,7 @@ class AchievementService
                     $existingContexts
                 );
 
-                if ($completedOn === null) {
+                if ($completedOn === null && $existingContexts->has('bible_completed|'.$contextKey)) {
                     return null;
                 }
 
@@ -938,11 +948,12 @@ class AchievementService
                     [
                         'collection_key' => $collectionKey,
                         'completion_number' => $completionNumber,
+                        ...($completedOn === null ? ['undated' => true] : []),
                     ],
                     [
                         'display_name' => "Completed the {$collectionLabel}",
                         'description' => "You completed the {$collectionLabel}.",
-                        'completed_on' => $completedOn->toDateString(),
+                        'completed_on' => $completedOn?->toDateString(),
                     ]
                 );
             })
@@ -1010,7 +1021,7 @@ class AchievementService
     /**
      * @param  Collection<int, int>  $bookIds
      * @param  Collection<int, int>  $completionNumbers
-     * @return Collection<string, Collection<int, Carbon>>
+     * @return Collection<string, array{external?: int, dates?: Collection<int, Carbon>}>
      */
     private function completionDatesByChapter(User $user, Collection $bookIds, Collection $completionNumbers): Collection
     {
@@ -1028,11 +1039,11 @@ class AchievementService
             ->whereIn('completion_number', $completionNumbers)
             ->get(['book_id', 'chapter', 'completion_number', 'date_read'])
             ->groupBy(fn (object $reading): string => $this->completionChapterKey((int) $reading->book_id, (int) $reading->chapter))
-            ->map(fn (Collection $readings): Collection => $readings->mapWithKeys(
-                fn (object $reading): array => [
+            ->map(fn (Collection $readings): array => [
+                'dates' => $readings->mapWithKeys(fn (object $reading): array => [
                     (int) $reading->completion_number => Carbon::parse($reading->date_read)->startOfDay(),
-                ]
-            ));
+                ]),
+            ]);
     }
 
     private function completionDateIsNeeded(Collection $existingContexts, string $achievementKey, string $contextKey): bool
@@ -1049,6 +1060,7 @@ class AchievementService
     private function existingCompletionDateRequirements(Collection $existingContexts): Collection
     {
         $awards = $existingContexts->filter(fn (UserAchievement $award): bool => $award->completed_on === null
+            && ! ($award->metadata['undated'] ?? false)
             && in_array($award->achievement_key, ['book_completed', 'testament_completed', 'bible_completed'], true));
 
         if ($awards->isEmpty()) {
@@ -1134,7 +1146,7 @@ class AchievementService
 
     /**
      * @param  Collection<int, array{award: UserAchievement, books: Collection<int, Collection<int, array{book_id: int, chapter_count: int}>>, completion_number: int}>  $requirements
-     * @param  Collection<string, Collection<int, Carbon>>  $completionDates
+     * @param  Collection<string, array{external?: int, dates?: Collection<int, Carbon>}>  $completionDates
      * @return Collection<int, array<string, mixed>>
      */
     private function existingCompletionDateCandidates(Collection $requirements, Collection $completionDates): Collection
@@ -1172,7 +1184,7 @@ class AchievementService
 
     /**
      * @param  Collection<int, array<string, mixed>>  $books
-     * @param  Collection<string, Collection<int, Carbon>>  $completionDates
+     * @param  Collection<string, array{external?: int, dates?: Collection<int, Carbon>}>  $completionDates
      */
     private function completionDateForCandidate(
         string $achievementKey,
@@ -1199,7 +1211,7 @@ class AchievementService
      * Return the date the nth whole pass finished: the latest nth-reading date among its chapters.
      *
      * @param  Collection<int, array<string, mixed>>  $books
-     * @param  Collection<string, Collection<int, Carbon>>  $completionDates
+     * @param  Collection<string, array{external?: int, dates?: Collection<int, Carbon>}>  $completionDates
      */
     private function completionEarnedAt(Collection $books, int $completionNumber, Collection $completionDates): ?Carbon
     {
@@ -1207,9 +1219,12 @@ class AchievementService
 
         foreach ($books as $book) {
             foreach (range(1, (int) $book['chapter_count']) as $chapter) {
-                $chapterDate = $completionDates
-                    ->get($this->completionChapterKey((int) $book['book_id'], $chapter))
-                    ?->get($completionNumber);
+                $dates = $completionDates->get($this->completionChapterKey((int) $book['book_id'], $chapter));
+                $rank = $completionNumber - ($dates['external'] ?? 0);
+                if ($rank <= 0) {
+                    continue;
+                }
+                $chapterDate = $dates['dates'][$rank] ?? null;
 
                 if ($chapterDate === null) {
                     return null;
