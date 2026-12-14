@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'github_feed_enabled' => env('ANDROID_RELEASE_FEED_ENABLED', true),
+
+    // Baseline used until a newer stable, valid GitHub APK has been found.
     'update_url' => 'https://mydelight.app/android',
     'download_url' => 'https://github.com/Orlando-Villanueva/delight/releases/download/android-v0.1.3-15/delight-android.apk',
     'release_url' => 'https://github.com/Orlando-Villanueva/delight/releases/tag/android-v0.1.3-15',

@@ -5,6 +5,7 @@ use App\Http\Controllers\AccountDeletionController;
 use App\Http\Controllers\AchievementsController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AnnouncementController;
+use App\Http\Controllers\AndroidDownloadController;
 use App\Http\Controllers\AnnualRecapController;
 use App\Http\Controllers\Auth\GoogleOAuthController;
 use App\Http\Controllers\Dashboard\NotificationController;
@@ -59,7 +60,7 @@ Route::get('/', function (Request $request) {
 
 Route::view('/guides/track-bible-reading-with-a-paper-bible', 'guides.paper-bible')->name('guides.paper-bible');
 
-Route::view('/android', 'android-download')->name('android.download');
+Route::get('/android', AndroidDownloadController::class)->name('android.download');
 
 // XML Sitemap
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
