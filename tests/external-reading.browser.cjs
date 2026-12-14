@@ -28,6 +28,7 @@ for (const fromWelcome of [false, true]) {
         await page.setViewportSize({ width: 1440, height: 800 });
         if (fromWelcome) {
             await page.goto(new URL('/external-reading?from=welcome', page.url()).href);
+            await page.getByRole('link', { name: 'Back to welcome', exact: true }).waitFor();
         } else {
             await page.goto(new URL('/settings', page.url()).href);
             await page.locator('#reading a').click();
