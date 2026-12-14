@@ -22,6 +22,52 @@ async function reviewDraft(context) {
     return page;
 }
 
+for (const fromWelcome of [false, true]) {
+    test(`review actions sit alongside long totals on desktop and below them on mobile (${fromWelcome ? 'Welcome' : 'Settings'})`, async context => {
+        const page = await openReadingLog(context);
+        await page.setViewportSize({ width: 1440, height: 800 });
+        if (fromWelcome) {
+            await page.goto(new URL('/external-reading?from=welcome', page.url()).href);
+        } else {
+            await page.goto(new URL('/settings', page.url()).href);
+            await page.locator('#reading a').click();
+        }
+        await page.getByRole('button', { name: /^The whole Bible/ }).click();
+        await page.getByRole('button', { name: 'Review book totals' }).click();
+        const genesis = page.getByLabel('Genesis · Total');
+        await genesis.fill('5');
+
+        const panel = page.getByRole('complementary', { name: 'Your changes' });
+        const review = panel.getByRole('button', { name: 'Review totals', exact: true });
+        const save = panel.getByRole('button', { name: 'Save totals' });
+        const edit = panel.getByRole('button', { name: 'Keep editing' });
+        const footer = page.locator('main footer').filter({ has: page.getByRole('button', { name: 'Save totals', includeHidden: true }) });
+
+        await review.click();
+        await save.waitFor();
+        assert.equal(await footer.isVisible(), false);
+        const lastRow = page.getByRole('listitem').filter({ hasText: 'Revelation' });
+        await lastRow.scrollIntoViewIfNeeded();
+        const rowBox = await lastRow.boundingBox();
+        const panelBox = await panel.boundingBox();
+        const saveBox = await save.boundingBox();
+        assert.ok(rowBox && panelBox && rowBox.x + rowBox.width <= panelBox.x, 'actions do not cover the totals');
+        assert.ok(saveBox && saveBox.y >= 0 && saveBox.y + saveBox.height <= 800, 'save stays in view while scrolling');
+
+        await edit.click();
+        assert.equal(await genesis.inputValue(), '5');
+        await review.click();
+
+        await page.setViewportSize({ width: 393, height: 852 });
+        const mobileSave = footer.getByRole('button', { name: 'Save totals' });
+        await mobileSave.waitFor();
+        assert.equal(await panel.isVisible(), false);
+        assert.equal(await page.getByRole('button', { name: 'Save totals' }).count(), 1);
+        await footer.getByRole('button', { name: 'Keep editing' }).click();
+        assert.equal(await genesis.inputValue(), '5');
+    });
+}
+
 function warnsBeforeUnload(page) {
     return page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
 }

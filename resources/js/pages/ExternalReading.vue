@@ -1,6 +1,6 @@
 <template>
     <div class="mx-auto max-w-[44rem] space-y-4 sm:space-y-5 text-gray-900 dark:text-white"
-        :class="{ 'lg:grid lg:max-w-[64rem] lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start lg:gap-x-6 lg:gap-y-5 lg:space-y-0': editingBooks }">
+        :class="{ 'lg:grid lg:max-w-[64rem] lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start lg:gap-x-6 lg:gap-y-5 lg:space-y-0': showActions }">
         <Head><title>{{ readerCopy.externalReading }}</title></Head>
         <header class="lg:col-span-2">
             <Link :replace="returnToWelcome" :href="returnToWelcome ? reader.urls.dashboard : reader.urls.settings + '#reading'" class="inline-flex min-h-11 items-center text-sm text-primary-700 hover:underline dark:text-primary-300"><span aria-hidden="true" class="mr-1">←</span>{{ returnToWelcome ? copy.welcome : readerCopy.settingsTitle }}</Link>
@@ -103,7 +103,7 @@
                 </li>
             </ul>
         </section>
-        <aside v-if="editingBooks" aria-labelledby="changes-panel-title"
+        <aside v-if="showActions" aria-labelledby="changes-panel-title"
             class="sticky top-6 hidden rounded-xl border border-gray-200 bg-white p-4 lg:block dark:border-gray-700 dark:bg-gray-800">
             <div class="mb-4 border-b border-gray-200 pb-4 dark:border-gray-700">
                 <h2 id="changes-panel-title" class="font-semibold">{{ copy.yourChanges }}</h2>
@@ -113,11 +113,11 @@
                 </p>
             </div>
             <p v-if="error" role="alert" class="mb-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
-            <button type="button" class="min-h-11 w-full rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700" @click="prepare">{{ copy.review }}</button>
-            <Link v-if="returnToWelcome" replace :href="reader.urls.dashboard" class="mt-1 flex min-h-11 items-center justify-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
+            <button type="button" :disabled="saving" class="min-h-11 w-full rounded-lg bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:opacity-50" @click="reviewing ? save() : prepare()">{{ reviewing ? copy.save : copy.review }}</button>
+            <button v-if="reviewing" type="button" :disabled="saving" class="mt-1 min-h-11 w-full text-sm underline underline-offset-4 disabled:opacity-50" @click="changeStep('books')">{{ copy.edit }}</button>
+            <Link v-else-if="returnToWelcome" replace :href="reader.urls.dashboard" class="mt-1 flex min-h-11 items-center justify-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
         </aside>
-        <footer v-if="editingBooks || reviewing" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800"
-            :class="{ 'lg:hidden': editingBooks }">
+        <footer v-if="showActions" class="sticky bottom-0 rounded-xl border border-gray-200 bg-white p-3 lg:hidden dark:border-gray-700 dark:bg-gray-800">
             <p v-if="error" role="alert" class="mb-2 text-sm text-red-700 dark:text-red-300">{{ error }}</p>
             <div class="flex flex-wrap justify-end gap-2">
                 <Link v-if="returnToWelcome && !reviewing" replace :href="reader.urls.dashboard" class="mr-auto inline-flex min-h-11 items-center text-sm underline underline-offset-4">{{ copy.skip }}</Link>
@@ -171,6 +171,7 @@ const review = computed(() => rows.value.map(row => ({ ...row, ...entries.value[
 
 const changingBooks = ref(false);
 const editingBooks = computed(() => !changingBooks.value && step.value === 'books');
+const showActions = computed(() => editingBooks.value || reviewing.value);
 const summary = computed(() => summarizeReadingChanges(rows.value));
 const includeExtra = ref(reader.includeDeuterocanonical);
 const collectionDirty = computed(() => changingBooks.value && includeExtra.value !== reader.includeDeuterocanonical);
