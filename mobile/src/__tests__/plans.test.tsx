@@ -78,6 +78,57 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
+it('keeps progress until leave is confirmed and returns to the catalog after success', async () => {
+  plans = [active];
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await openTab();
+  const leave = await screen.findByRole('button', { name: 'Leave plan' });
+  await fireEvent.press(leave);
+  const [title, message, buttons, options] = alert.mock.calls[0];
+  expect(title).toBe('Leave this plan?');
+  expect(message).toBe('Your plan progress will be removed. Reading history will remain.');
+  expect(options?.cancelable).toBe(true);
+  expect(buttons?.[0]).toMatchObject({ text: 'Keep plan', style: 'cancel' });
+  await act(async () => { buttons?.[0].onPress?.(); });
+  await fireEvent.press(leave);
+  await act(async () => { alert.mock.calls[1][3]?.onDismiss?.(); });
+  expect(post).not.toHaveBeenCalled();
+  expect(screen.getByText('Day 4')).toBeOnTheScreen();
+
+  post.mockImplementation(() => { plans = [plan]; });
+  await fireEvent.press(leave);
+  expect(alert.mock.calls[2][2]?.[1].text).toBe('Leave plan');
+  await act(async () => { alert.mock.calls[2][2]?.[1].onPress?.(); });
+  expect(await screen.findByText('Choose a reading plan')).toBeOnTheScreen();
+  expect(screen.queryByText('Leave plan')).toBeNull();
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledWith('/api/v1/plans/genesis', {
+    method: 'POST', body: { action: 'leave', revision: 'current' },
+  });
+});
+
+it('keeps the plan available for a manual retry when leaving fails in French', async () => {
+  jest.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+    ...Intl.DateTimeFormat().resolvedOptions(), locale: 'fr-CA',
+  });
+  plans = [active];
+  post.mockRejectedValueOnce(new Error('offline'));
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await openTab();
+  await fireEvent.press(await screen.findByText('Quitter le plan'));
+  expect(alert.mock.calls[0][0]).toBe('Quitter ce plan ?');
+  expect(alert.mock.calls[0][2]?.[0].text).toBe('Garder le plan');
+  await act(async () => { alert.mock.calls[0][2]?.[1].onPress?.(); });
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Impossible de confirmer/);
+  expect(screen.getByText('Day 4')).toBeOnTheScreen();
+  expect(post).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByText('Quitter le plan'));
+  post.mockImplementationOnce(() => { plans = [plan]; });
+  await act(async () => { alert.mock.calls[1][2]?.[1].onPress?.(); });
+  expect(await screen.findByText('Vous avez quitté le plan.')).toBeOnTheScreen();
+  expect(screen.queryByText(/Impossible de confirmer/)).toBeNull();
+});
+
 it('opens the catalog, supports Back, and starts at a selected day in Today', async () => {
   await openTab();
   await fireEvent.press(await screen.findByText('Genesis'));

@@ -42,6 +42,9 @@ class ReadingPlanController extends Controller
         } elseif ($action === 'resume') {
             abort_unless($subscription && ! $subscription->is_active, 409);
             $this->plans->activate($subscription);
+        } elseif ($action === 'leave') {
+            abort_unless($subscription?->is_active, 409);
+            abort_unless($this->plans->removeSubscription($subscription), 409);
         } else {
             abort_unless($subscription?->is_active, 409);
             $day = $request->integer('day');
