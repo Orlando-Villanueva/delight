@@ -30,6 +30,6 @@ export type PlanState = { revision: string; date: string; plans: Plan[] };
 
 export type PlanAction =
   | { action: 'start'; start_day: number }
-  | { action: 'resume' }
+  | { action: 'resume' | 'leave' }
   | { action: 'apply'; day: number }
   | { action: 'log'; day: number; chapter_key?: string };

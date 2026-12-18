@@ -95,6 +95,34 @@ it('resumes the first unfinished day after a web switch and rejects stale action
     $this->assertDatabaseCount('reading_logs', 1);
 });
 
+it('leaves only the active plan, keeping reading history and paused plans intact', function () {
+    Sanctum::actingAs($this->reader, ['mobile']);
+    ReadingPlan::factory()->create(['slug' => 'other', 'days' => $this->plan->days]);
+    foreach (['other', 'genesis'] as $slug) {
+        $this->postJson("/api/v1/plans/{$slug}", [
+            'action' => 'start', 'revision' => ($this->state)()['revision'], 'start_day' => 1,
+        ])->assertNoContent();
+    }
+
+    $revision = ($this->state)()['revision'];
+    $this->postJson('/api/v1/plans/genesis', [
+        'action' => 'log', 'revision' => $revision, 'day' => 1,
+    ])->assertNoContent();
+    $log = ReadingLog::sole();
+    $this->assertDatabaseCount('reading_plan_day_completions', 1);
+
+    $this->postJson('/api/v1/plans/genesis', ['action' => 'leave', 'revision' => $revision])->assertConflict();
+    $leave = ['action' => 'leave', 'revision' => ($this->state)()['revision']];
+    $this->postJson('/api/v1/plans/other', $leave)->assertConflict();
+    $this->postJson('/api/v1/plans/genesis', $leave)->assertNoContent();
+
+    $plans = collect(($this->state)()['plans'])->keyBy('slug');
+    expect($plans['genesis']['subscription'])->toBeNull()
+        ->and($plans['other']['subscription']['active'])->toBeFalse();
+    $this->assertDatabaseCount('reading_plan_day_completions', 0);
+    $this->assertModelExists($log);
+});
+
 it('rejects a start from another account or local day', function () {
     Sanctum::actingAs($this->reader, ['mobile']);
     $start = ['action' => 'start', 'revision' => ($this->state)()['revision'], 'start_day' => 1];
