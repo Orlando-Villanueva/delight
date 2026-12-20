@@ -41,7 +41,7 @@ jobs:
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
           request() {
-            curl --silent --show-error --fail-with-body --max-time 90 \
+            curl --silent --show-error --fail-with-body --location --max-time 90 \
               -H "Authorization: Bearer $PLAY_TOKEN" "$@"
           }
           if ! request "$base" -o "$tmp/metadata.json"; then
@@ -54,10 +54,14 @@ jobs:
             | if length==1 then .[0] | @uri else error("Expected one universal APK under the production signing key") end' "$tmp/metadata.json")
           file="$tmp/delight.apk"
           request "$base/downloads/$id:download?alt=media" -o "$file"
+          printf 'Downloaded %s bytes from Google Play.\n' "$(stat -c %s "$file")"
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
           signature=$("$tools/apksigner" verify --print-certs "$file")
-          grep -Fxq "Signer #1 certificate SHA-256 digest: $cert" <<<"$signature"
+          printf '%s\n' "$signature" | grep -Ei '^Signer #1.*SHA-256'
+          actual=$(sed -nE 's/^Signer #1 certificate SHA-256 digest:[[:space:]]*([[:xdigit:]]{64})[[:space:]]*$/\1/p' <<<"$signature" | tr '[:upper:]' '[:lower:]')
+          [[ "$actual" == "$cert" ]] || { echo "Unexpected APK signing certificate"; exit 1; }
           "$tools/aapt" dump badging "$file" > "$tmp/badging.txt"
-          grep -Fq "package: name='$pkg' versionCode='$VERSION_CODE'" "$tmp/badging.txt"
+          grep '^package:' "$tmp/badging.txt"
+          grep -Fq "package: name='$pkg' versionCode='$VERSION_CODE'" "$tmp/badging.txt" || { echo "Unexpected APK package or version"; exit 1; }
           sha=$(sha256sum "$file" | cut -d' ' -f1)
           printf 'Verified %s versionCode %s; SHA-256 %s\n' "$pkg" "$VERSION_CODE" "$sha" | tee -a "$GITHUB_STEP_SUMMARY"
