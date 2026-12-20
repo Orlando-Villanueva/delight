@@ -6,9 +6,6 @@ on:
         description: Play version code already uploaded to App Bundle Explorer
         required: true
         type: string
-  push:
-    branches: [ops/play-apk-verify]
-    paths: [.github/workflows/play-apk-verify.yml]
 permissions:
   id-token: write
 jobs:
@@ -30,7 +27,7 @@ jobs:
         shell: bash
         env:
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
-          VERSION_CODE: ${{ inputs.version_code || '18' }}
+          VERSION_CODE: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
