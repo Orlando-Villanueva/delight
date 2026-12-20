@@ -1,0 +1,63 @@
+name: Verify Play-signed APK
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: Play version code already uploaded to App Bundle Explorer
+        required: true
+        type: string
+  push:
+    branches: [ops/play-apk-verify]
+    paths: [.github/workflows/play-apk-verify.yml]
+permissions:
+  id-token: write
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Authenticate without a stored key
+        id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: projects/244865247469/locations/global/workloadIdentityPools/delight-apk-reader/providers/github-delight
+          service_account: delight-apk-reader@delight-476202.iam.gserviceaccount.com
+          create_credentials_file: false
+          token_format: access_token
+          access_token_lifetime: 600s
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+      - name: Check version, package, and signing certificate
+        shell: bash
+        env:
+          PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
+          VERSION_CODE: ${{ inputs.version_code || '18' }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
+          pkg=com.orlandovillanueva.delight
+          cert=c7812f79ea4e280511892be0afabcf3370f6c4c70bc0c3b2a53a144e23f4b77d
+          base="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$pkg/generatedApks/$VERSION_CODE"
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          request() {
+            curl --silent --show-error --fail-with-body --max-time 90 \
+              -H "Authorization: Bearer $PLAY_TOKEN" "$@"
+          }
+          if ! request "$base" -o "$tmp/metadata.json"; then
+            jq -r '.error | [.code, .status, .message] | @tsv' "$tmp/metadata.json" || true
+            exit 1
+          fi
+          id=$(jq -er --arg cert "$cert" '[.generatedApks[]
+            | select((.certificateSha256Hash | ascii_downcase | gsub(":";"")) == $cert)
+            | .generatedUniversalApk.downloadId | select(type=="string" and length>0)]
+            | if length==1 then .[0] | @uri else error("Expected one universal APK under the production signing key") end' "$tmp/metadata.json")
+          file="$tmp/delight.apk"
+          request "$base/downloads/$id:download?alt=media" -o "$file"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          signature=$("$tools/apksigner" verify --print-certs "$file")
+          grep -Fxq "Signer #1 certificate SHA-256 digest: $cert" <<<"$signature"
+          "$tools/aapt" dump badging "$file" > "$tmp/badging.txt"
+          grep -Fq "package: name='$pkg' versionCode='$VERSION_CODE'" "$tmp/badging.txt"
+          sha=$(sha256sum "$file" | cut -d' ' -f1)
+          printf 'Verified %s versionCode %s; SHA-256 %s\n' "$pkg" "$VERSION_CODE" "$sha" | tee -a "$GITHUB_STEP_SUMMARY"
