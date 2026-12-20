@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { type PropsWithChildren } from 'react';
-import { Alert, AppState, Keyboard, Text } from 'react-native';
+import { Alert, AppState, Keyboard, Platform, Text } from 'react-native';
 
 import { ApiError } from '@/api/api-error';
 import type { Plan } from '@/api/plans';
@@ -382,6 +382,28 @@ async function openChooser() {
   await fireEvent.press(screen.getByLabelText(/^Choose starting day,/));
   return screen.findByLabelText('Search by day or passage');
 }
+
+it('keeps the picker header and confirmation clear when Android dialog insets change', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  await openGenesisDetails();
+  await openChooser();
+
+  const modal = screen.getByTestId('starting-day-modal');
+  expect(modal).toHaveProp('statusBarTranslucent', true);
+  expect(modal).toHaveProp('navigationBarTranslucent', true);
+
+  // Simulate three-button navigation, then gesture navigation with a different status bar.
+  for (const [top, bottom] of [[32, 48], [24, 16]]) {
+    await fireEvent(screen.getByTestId('starting-day-safe-area'), 'insetsChange', {
+      nativeEvent: { insets: { top, bottom, left: 0, right: 0 } },
+    });
+    const content = screen.getByTestId('starting-day-content');
+    expect(content).toHaveStyle({ paddingTop: top + 8, paddingBottom: bottom + 12 });
+    expect(content).toContainElement(screen.getByText('Starting day'));
+    expect(content).toContainElement(screen.getByText('Cancel'));
+    expect(content).toContainElement(screen.getByText('Use day 1'));
+  }
+});
 
 it.each(['Cancel', 'Back'])('discards the draft and query on %s and reopens on the confirmed day', async (exit) => {
   await openGenesisDetails();
