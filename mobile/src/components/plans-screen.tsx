@@ -286,6 +286,28 @@ function PassageRow({ passage, checked, link, busy, saving, checking, onPress }:
   );
 }
 
+function leavePlanCopy() {
+  if (Intl.DateTimeFormat().resolvedOptions().locale.split('-')[0] === 'fr') {
+    return {
+      label: 'Quitter le plan',
+      title: 'Quitter ce plan ?',
+      message: 'La progression de ce plan sera supprimée. Votre historique de lecture sera conservé.',
+      cancel: 'Garder le plan',
+      success: 'Vous avez quitté le plan.',
+      error:
+        'Impossible de confirmer que vous avez quitté le plan. Vérifiez votre plan avant de réessayer.',
+    };
+  }
+  return {
+    label: 'Leave plan',
+    title: 'Leave this plan?',
+    message: 'Your plan progress will be removed. Reading history will remain.',
+    cancel: 'Keep plan',
+    success: 'You left the plan.',
+    error: 'Could not confirm you left the plan. Check your plan before trying again.',
+  };
+}
+
 function Today({ plan, save, busy, date, pending, checking }: PlanProps & {
   date: string;
   pending?: PlanAction;
@@ -295,6 +317,14 @@ function Today({ plan, save, busy, date, pending, checking }: PlanProps & {
   const router = useRouter();
   const sub = plan.subscription;
   if (!sub) return null;
+  const copy = leavePlanCopy();
+  function confirmLeave() {
+    Alert.alert(copy.title, copy.message, [
+      { text: copy.cancel, style: 'cancel' },
+      { text: copy.label, style: 'destructive', onPress: () => save(plan.slug, { action: 'leave' }) },
+    ], { cancelable: true });
+  }
+
   const chapters = sub.reading?.chapters ?? [];
   const unit = chapters.length === 1 ? 'chapter' : 'chapters';
   const remaining = sub.complete ? [] : chapters.filter((chapter) => !chapter.completed);
@@ -322,7 +352,21 @@ function Today({ plan, save, busy, date, pending, checking }: PlanProps & {
             <MaterialCommunityIcons accessible={false} name="chevron-right" color={colors.primary} size={22} />
           </Pressable>
         </View>
-        <Heading title={plan.name} />
+        <View style={split}>
+          <Heading title={plan.name} />
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={confirmLeave}
+            style={({ pressed }) => ({
+              minHeight: 48, justifyContent: 'center', opacity: pressed || busy ? 0.65 : 1,
+            })}
+          >
+            <Text style={{ color: colors.mutedText, fontSize: 16, textDecorationLine: 'underline' }}>
+              {copy.label}
+            </Text>
+          </Pressable>
+        </View>
         <Progress plan={plan} />
       </View>
       {sub.complete && sub.tracked_days > 0 && <Heading title="Plan complete" />}
@@ -414,6 +458,10 @@ export function PlansScreen({ catalog, slug }: { catalog?: boolean; slug?: strin
   const state = query.data;
   const active = state?.plans.find((plan) => plan.subscription?.active);
   const detail = state?.plans.find((plan) => plan.slug === slug);
+  const leaving = mutation.variables?.body.action === 'leave';
+  const failureMessage = leaving
+    ? leavePlanCopy().error
+    : 'Could not confirm the change. Check progress before trying again.';
   const stale = changed || (mutation.error instanceof ApiError && mutation.error.status === 409);
 
   function content() {
@@ -450,7 +498,7 @@ export function PlansScreen({ catalog, slug }: { catalog?: boolean; slug?: strin
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: colors.danger }}>
           {stale
             ? 'Your plan changed. Review the latest progress.'
-            : 'Could not confirm the change. Check progress before trying again.'}
+            : failureMessage}
         </Text>
       )}
     </>
@@ -480,7 +528,7 @@ export function PlansScreen({ catalog, slug }: { catalog?: boolean; slug?: strin
       {notice && !query.isError && (
         <TransientNotice
           key={mutation.submittedAt}
-          message="Progress saved"
+          message={leaving ? leavePlanCopy().success : 'Progress saved'}
           bottom={8}
           onDismiss={dismissNotice}
         />

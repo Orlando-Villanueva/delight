@@ -106,24 +106,23 @@ class ReadingPlanService
      */
     public function unsubscribe(User $user, ReadingPlan $plan): bool
     {
-        $subscription = ReadingPlanSubscription::where('user_id', $user->id)
-            ->where('reading_plan_id', $plan->id)
-            ->first();
-
+        $subscription = $this->getSubscription($user, $plan);
         if (! $subscription) {
             return false;
         }
 
-        // Delete all junction table records linking logs to this subscription
-        ReadingPlanDayCompletion::where('reading_plan_subscription_id', $subscription->id)
-            ->delete();
-
-        $deleted = $subscription->delete();
-
-        // Auto-activate if only one inactive subscription remains
+        $deleted = $this->removeSubscription($subscription);
         $this->autoActivateLoneSubscription($user);
 
         return $deleted;
+    }
+
+    public function removeSubscription(ReadingPlanSubscription $subscription): bool
+    {
+        ReadingPlanDayCompletion::where('reading_plan_subscription_id', $subscription->id)
+            ->delete();
+
+        return $subscription->delete();
     }
 
     /**
