@@ -56,9 +56,9 @@ jobs:
           request "$base/downloads/$id:download?alt=media" -o "$file"
           printf 'Downloaded %s bytes from Google Play.\n' "$(stat -c %s "$file")"
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-          signature=$("$tools/apksigner" verify --print-certs "$file")
-          printf '%s\n' "$signature" | grep -Ei '^Signer #1.*SHA-256'
-          actual=$(sed -nE 's/^Signer #1 certificate SHA-256 digest:[[:space:]]*([[:xdigit:]]{64})[[:space:]]*$/\1/p' <<<"$signature" | tr '[:upper:]' '[:lower:]')
+          signature=$("$tools/apksigner" verify --verbose --print-certs "$file" 2>&1) || { printf '%s\n' "$signature"; exit 1; }
+          printf '%s\n' "$signature" | grep -Ei 'SHA-256 digest|Verified using'
+          actual=$(sed -nE 's/^[[:space:]]*Signer .*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]]{64})[[:space:]]*$/\1/p' <<<"$signature" | tr '[:upper:]' '[:lower:]' | sort -u)
           [[ "$actual" == "$cert" ]] || { echo "Unexpected APK signing certificate"; exit 1; }
           "$tools/aapt" dump badging "$file" > "$tmp/badging.txt"
           grep '^package:' "$tmp/badging.txt"
