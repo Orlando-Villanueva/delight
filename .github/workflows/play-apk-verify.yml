@@ -6,14 +6,22 @@ on:
         description: Play version code already uploaded to App Bundle Explorer
         required: true
         type: string
+      website_draft_id:
+        description: Optional numeric GitHub release ID for an empty website draft (main only)
+        type: string
+      expected_sha256:
+        description: Verified APK SHA-256 (required for staging)
+        type: string
 permissions:
   id-token: write
 jobs:
   verify:
+    if: inputs.website_draft_id == '' && inputs.expected_sha256 == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     steps:
-      - name: Authenticate without a stored key
+      - &auth
+        name: Authenticate without a stored key
         id: google
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
@@ -23,9 +31,13 @@ jobs:
           token_format: access_token
           access_token_lifetime: 600s
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
-      - name: Check version, package, and signing certificate
+      - &verify_apk
+        id: apk
+        name: Check version, package, and signing certificate
         shell: bash
         env:
+          DRAFT_ID: ${{ inputs.website_draft_id }}
+          EXPECTED_SHA: ${{ inputs.expected_sha256 }}
           PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
           VERSION_CODE: ${{ inputs.version_code }}
         run: |
@@ -62,3 +74,54 @@ jobs:
           grep -Fq "package: name='$pkg' versionCode='$VERSION_CODE'" "$tmp/badging.txt" || { echo "Unexpected APK package or version"; exit 1; }
           sha=$(sha256sum "$file" | cut -d' ' -f1)
           printf 'Verified %s versionCode %s; SHA-256 %s\n' "$pkg" "$VERSION_CODE" "$sha" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [[ -n "$DRAFT_ID" ]]; then
+            [[ "$sha" == "$EXPECTED_SHA" ]] || { echo "APK SHA-256 mismatch"; exit 1; }
+            version=$(sed -nE "s/^package: .* versionName='([0-9]{1,5}[.][0-9]{1,5}[.][0-9]{1,5})'.*/\1/p" "$tmp/badging.txt")
+            [[ -n "$version" ]] || { echo "Invalid Android version name"; exit 1; }
+            echo "tag=android-v$version-$VERSION_CODE" >> "$GITHUB_OUTPUT"
+            mv "$file" "$RUNNER_TEMP/delight-android.apk"
+          fi
+
+  stage:
+    if: inputs.website_draft_id != '' || inputs.expected_sha256 != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - name: Require main, a draft ID and a verified digest
+        env:
+          DRAFT_ID: ${{ inputs.website_draft_id }}
+          EXPECTED_SHA: ${{ inputs.expected_sha256 }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$DRAFT_ID" =~ ^[1-9][0-9]*$ && "$EXPECTED_SHA" =~ ^[0-9a-f]{64}$ ]]
+      - *auth
+      - *verify_apk
+      - name: Stage only in the matching empty website draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ inputs.website_draft_id }}
+          EXPECTED_SHA: ${{ inputs.expected_sha256 }}
+          TAG: ${{ steps.apk.outputs.tag }}
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/delight-android.apk"
+          trap 'rm -f "$file"' EXIT
+          release="repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID"
+          anonymous=$(curl -q -sS -o /dev/null -w '%{http_code}' "https://api.github.com/$release")
+          [[ "$anonymous" == 404 ]] || { echo "Could not confirm draft privacy"; exit 1; }
+          gh api "$release" | jq -e --arg tag "$TAG" '
+            .draft == true and .prerelease == false and .tag_name == $tag and .assets == []
+          ' >/dev/null || { echo "Expected empty draft for $TAG"; exit 1; }
+
+          # Upload by immutable release ID. Never overwrite an asset or publish a release.
+          curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Content-Type: application/vnd.android.package-archive' --data-binary "@$file" \
+            "https://uploads.github.com/$release/assets?name=delight-android.apk" >/dev/null
+          gh api "$release" | jq -e --arg tag "$TAG" --arg digest "sha256:$EXPECTED_SHA" '
+            .draft == true and .tag_name == $tag and (.assets | length) == 1 and
+            (.assets[0] | .name == "delight-android.apk" and .state == "uploaded" and .digest == $digest)
+          ' >/dev/null || { echo "Inspect draft before publication. Asset verification failed."; exit 1; }
+          echo "Staged $TAG in draft $DRAFT_ID. Publication is separate." >> "$GITHUB_STEP_SUMMARY"
