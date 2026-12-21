@@ -7,8 +7,8 @@ import { SettingsScreen } from '@/components/settings-screen';
 
 jest.mock('expo-application', () => ({
   __esModule: true,
-  nativeApplicationVersion: '0.1.5',
-  nativeBuildVersion: '19',
+  nativeApplicationVersion: '0.1.4',
+  nativeBuildVersion: '18',
 }));
 jest.mock('expo-linking', () => ({ openURL: jest.fn() }));
 jest.mock('@/components/native-reminder-settings', () => ({
@@ -24,10 +24,10 @@ jest.mock('@/config/web-environment', () => ({
 describe('settings screen', () => {
   beforeEach(() => {
     Object.defineProperty(Application, 'nativeApplicationVersion', {
-      value: '0.1.5',
+      value: '0.1.4',
       configurable: true,
     });
-    Object.defineProperty(Application, 'nativeBuildVersion', { value: '19', configurable: true });
+    Object.defineProperty(Application, 'nativeBuildVersion', { value: '18', configurable: true });
     jest.mocked(Linking.openURL).mockReset();
     jest.mocked(Linking.openURL).mockResolvedValue(true);
   });
@@ -36,14 +36,14 @@ describe('settings screen', () => {
     await render(<SettingsScreen />);
 
     expect(screen.getByText('ABOUT')).toBeOnTheScreen();
-    expect(screen.getByText('Delight 0.1.5 (build 19)')).toBeOnTheScreen();
+    expect(screen.getByText('Delight 0.1.4 (build 18)')).toBeOnTheScreen();
   });
 
   it('shows only the version when native build metadata is unavailable', async () => {
     Object.defineProperty(Application, 'nativeBuildVersion', { value: null, configurable: true });
     await render(<SettingsScreen />);
 
-    expect(screen.getByText('Delight 0.1.5')).toBeOnTheScreen();
+    expect(screen.getByText('Delight 0.1.4')).toBeOnTheScreen();
   });
 
   it('does not show a guessed version when native app metadata is unavailable', async () => {
