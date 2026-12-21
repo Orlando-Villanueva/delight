@@ -205,6 +205,15 @@ describe('app configuration identities', () => {
     expect(configForWithUpdateChecker('development', true).extra.androidUpdateCheckerEnabled).toBe(true);
   });
 
+  it('keeps the production release version in sync with the package metadata', () => {
+    const packageVersion = require('../../package.json').version;
+    const packageLock = require('../../package-lock.json');
+
+    expect(configFor('production').version).toBe(packageVersion);
+    expect(packageLock.version).toBe(packageVersion);
+    expect(packageLock.packages[''].version).toBe(packageVersion);
+  });
+
   it('resolves the Play profile to a production AAB without development overrides', () => {
     const profile = easConfig.build.play;
     const config = configForWithApiOverride(profile.env.APP_VARIANT, 'https://local.example');

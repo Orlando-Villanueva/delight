@@ -120,6 +120,10 @@ explicitly disabled. It replaces the former dogfood APK profile. Development and
 The production EAS environment supplies the established Google configuration; local staging values are not
 the production authentication configuration.
 
+Bump the user-visible app version in `app.config.js` and the package metadata for each public release,
+including hotfixes. Internal preview builds may reuse that version. Settings → About shows the installed
+native version and build; the update prompt continues to use the public version.
+
 Remote versioning and automatic increments remain enabled. Before any Play build, freeze the reviewed source
 commit and included issues, verify the production package's current EAS version counter and Play version history,
 and present the exact command, expected app version/version code, backend, and credential source for approval.

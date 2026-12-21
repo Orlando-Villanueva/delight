@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Application from 'expo-application';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, Text, View } from 'react-native';
@@ -71,6 +72,8 @@ export function SettingsScreen() {
   const { colors } = useTheme();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const webUrl = getWebBaseUrl();
+  const installedVersion = Application.nativeApplicationVersion;
+  const installedBuild = Application.nativeBuildVersion;
 
   async function openExternalResource(url: string): Promise<void> {
     setErrorMessage(null);
@@ -138,6 +141,19 @@ export function SettingsScreen() {
           onPress={() => void openExternalResource(`${webUrl}/account-deletion`)}
         />
       </SettingsSection>
+
+      {installedVersion ? (
+        <SettingsSection title="ABOUT">
+          <Text
+            selectable
+            style={{ padding: 16, color: colors.mutedText, fontSize: 14, lineHeight: 20 }}
+          >
+            {installedBuild
+              ? `Delight ${installedVersion} (build ${installedBuild})`
+              : `Delight ${installedVersion}`}
+          </Text>
+        </SettingsSection>
+      ) : null}
     </ScrollView>
   );
 }
