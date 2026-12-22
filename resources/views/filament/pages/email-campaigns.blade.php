@@ -21,33 +21,74 @@
             <x-filament::button type="submit">View campaign</x-filament::button>
         </form>
 
-        <x-filament::section :heading="$campaign->title" :description="$summary['status']">
+        <x-filament::section :heading="$campaign->title">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem">
+                <x-filament::badge color="info">{{ $summary['status'] }}</x-filament::badge>
+                @if ($campaign->is_recap_email_campaign)
+                    <span>{{ $campaign->recap_email_scheduled ? 'Hourly scheduler' : 'Manual processing' }}</span>
+                    @if ($campaign->ends_at?->lte(now()))
+                        <strong>Delivery window closed</strong>
+                    @endif
+                @endif
+            </div>
             @if ($summary['wait_reason'] ?? null)
-                <p>{{ $summary['wait_reason'] }}</p>
+                <p style="margin-top:.5rem">Last recorded wait · {{ $summary['wait_reason'] }}</p>
             @endif
-            @if ($summary['total'])
-                <p><strong>{{ number_format($summary['handled']) }} of {{ number_format($summary['total']) }} handled</strong>
-                    · {{ $summary['audience_finalized'] ? 'Frozen audience' : 'Recorded recipients' }}
-                    @if ($summary['completed']) · Final totals for retained records @endif
+            @if ($nextRun)
+                <p style="margin-top:.25rem">Next eligible run · <strong>{{ $nextRun->format('M j, Y, g:i a') }}</strong> Toronto</p>
+            @endif
+
+            @if ($summary['total'] || $summary['audience_finalized'] || $summary['completed'])
+                <p style="margin-top:1rem;font-size:1.25rem;line-height:1.3">
+                    <strong>{{ number_format($summary['submitted']) }} of {{ number_format($summary['total']) }} submitted to transport</strong>
                 </p>
-                <progress aria-label="Recipients handled" style="width:100%;accent-color:#2563eb" value="{{ $summary['handled'] }}" max="{{ $summary['total'] }}"></progress>
-                <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:1rem;margin:1rem 0">
-                    @foreach (['submitted' => 'Submitted to transport', 'pending' => 'Pending', 'skipped' => 'Skipped', 'failed' => 'Failed', 'uncertain' => 'Uncertain'] as $key => $label)
-                        <div>
+                <p>Transport submission does not confirm delivery.</p>
+                <p style="margin-top:1rem">
+                    <strong>{{ number_format($summary['handled']) }} of {{ number_format($summary['total']) }} handled</strong>
+                    · Includes submissions, skips, failures and uncertain outcomes
+                </p>
+                @if ($summary['total'])
+                    <div role="progressbar" aria-label="Recipients handled" aria-valuenow="{{ $summary['handled'] }}" aria-valuemin="0" aria-valuemax="{{ $summary['total'] }}"
+                         style="height:.5rem;border-radius:1rem;background:#8884;margin-top:.5rem">
+                        <div style="height:100%;width:{{ 100 * $summary['handled'] / $summary['total'] }}%;background:#808896;border-radius:inherit"></div>
+                    </div>
+                @endif
+                <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(45%,11rem),1fr));gap:.75rem;margin:1rem 0">
+                    @foreach (['pending' => 'Pending', 'failed' => 'Failed', 'skipped' => 'Skipped', 'uncertain' => 'Uncertain'] as $key => $label)
+                        <div style="padding:.625rem;background:#8881;border-radius:.5rem">
                             <dt>{{ $label }}</dt>
-                            <dd><strong style="font-size:1.4rem">{{ number_format($summary[$key]) }}</strong>
-                                @if ($key === 'pending') · {{ $campaign->deferred_count }} deferred @endif
-                                @if ($key === 'skipped' && $campaign->is_recap_email_campaign) · {{ $campaign->expired_count }} expired @endif
+                            <dd>
+                                <x-filament::badge :color="$summary[$key] && $key !== 'pending' ? ($key === 'failed' ? 'danger' : 'warning') : 'gray'" size="lg">
+                                    {{ number_format($summary[$key]) }}
+                                </x-filament::badge>
+                                @if ($key === 'pending')<small>{{ number_format($campaign->deferred_count) }} deferred</small>@endif
+                                @if ($key === 'skipped' && $campaign->is_recap_email_campaign)<small>{{ number_format($campaign->expired_count) }} expired</small>@endif
                             </dd>
                         </div>
                     @endforeach
                 </dl>
-                <p>Counts exclude deleted records. Deferred recipients are pending with a future retry time.</p>
+                <p>{{ $summary['completed'] ? 'Final totals for retained records' : ($summary['audience_finalized'] ? 'Frozen audience' : 'Recorded recipients') }} · Counts exclude deleted records.</p>
+                <p>Deferred recipients are pending with a future retry time.</p>
             @else
                 <p>No retained delivery records. Recipient outcomes are unavailable.</p>
             @endif
-            <p>Transport submission does not confirm delivery.</p>
-            <p>Provider delivery, bounces, opens, clicks and email-attributed returns are unavailable. Recap activity includes visits from all sources.</p>
+            <p style="margin-top:.5rem">Provider delivery, bounces, opens, clicks and email-attributed returns are unavailable. Recap activity includes visits from all sources.</p>
+        </x-filament::section>
+
+        <x-filament::section heading="Campaign language" description="Based on the language saved with each retained delivery record.">
+            @if (! $languages['EN']['included'] && ! $languages['FR']['included'])
+                <p>Language unavailable for this campaign.</p>
+            @else
+                <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem">
+                    @foreach ($languages as $language => $counts)
+                        @continue($language === 'Unknown' && ! $counts['included'])
+                        <div>
+                            <dt><strong>{{ $language }}</strong></dt>
+                            <dd>{{ number_format($counts['included']) }} included · {{ number_format($counts['handled']) }} handled · {{ number_format($counts['submitted']) }} submitted</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            @endif
         </x-filament::section>
 
         <x-filament::section heading="Timeline · Toronto">
@@ -79,7 +120,7 @@
                     <span>Attempts: {{ $delivery['attempts'] }}</span>
                     @if ($delivery['detail'])<span>{{ $delivery['detail'] }}</span>@endif
                     @if ($delivery['time'])
-                        <span>{{ $delivery['retry'] ? 'Retry eligible ' : '' }}{{ $delivery['time'] }}</span>
+                        <span>{{ $delivery['retry'] ? 'Recorded retry time ' : '' }}{{ $delivery['time'] }}</span>
                     @endif
                 </div>
             @empty

@@ -59,6 +59,10 @@ class EmailCampaigns extends Page
             ? app(RecapEmailSchedule::class)->statusFor($campaign)
             : $status->summarize($campaign);
 
+        if ($campaign->is_recap_email_campaign && ! $campaign->recap_email_scheduled && $summary['status'] === 'Scheduled') {
+            $summary['status'] = 'Awaiting delivery window';
+        }
+
         $filters = ['all' => 'All outcomes', ...$status::RECIPIENT_OUTCOMES, 'deferred' => 'Deferred'];
         if ($campaign->is_recap_email_campaign) {
             $filters['expired'] = 'Expired';
@@ -78,6 +82,8 @@ class EmailCampaigns extends Page
             'skipped_at', 'failed_at', 'uncertain_at', 'failure_reason',
         ])->appends(['campaign' => $id, 'outcome' => $filter]);
 
+        $languages = $this->languageTotals($campaign);
+        $nextRun = isset($summary['next_run']) ? CarbonImmutable::parse($summary['next_run']) : null;
         $timeline = [
             $campaign->is_recap_email_campaign ? 'Audience cutoff' : 'Authorized' => $campaign->email_broadcast_authorized_at,
             'Audience finalized' => $campaign->email_audience_finalized_at,
@@ -85,7 +91,6 @@ class EmailCampaigns extends Page
             ...($campaign->is_recap_email_campaign ? [
                 'Deadline' => $campaign->ends_at,
                 'Last run' => $campaign->recap_email_last_run_at,
-                'Next eligible run' => $summary['next_run'] ? CarbonImmutable::parse($summary['next_run']) : null,
                 'Scheduler cutoff' => $campaign->recap_email_scheduled ? RecapEmailSchedule::cutoff() : null,
             ] : []),
             ...($campaign->sent_via_email_at ? ['Recorded send' => $campaign->sent_via_email_at] : []),
@@ -94,20 +99,48 @@ class EmailCampaigns extends Page
 
         $deliveries->through(fn (AnnouncementEmailDelivery $delivery): array => $this->diagnostic($delivery, $status));
 
-        return compact('hasRecap', 'timeline', 'campaigns', 'campaign', 'summary', 'filters', 'filter', 'deliveries');
+        return compact('languages', 'nextRun', 'hasRecap', 'timeline', 'campaigns', 'campaign', 'summary', 'filters', 'filter', 'deliveries');
+    }
+
+    /** @return array<string, array{included: int, handled: int, submitted: int}> */
+    private function languageTotals(Announcement $campaign): array
+    {
+        $totals = array_fill_keys(['EN', 'FR', 'Unknown'], ['included' => 0, 'handled' => 0, 'submitted' => 0]);
+        $groups = $campaign->emailDeliveries()
+            ->select('recipient_locale')
+            ->selectRaw('COUNT(*) AS included, COUNT(sent_at) AS submitted')
+            ->selectRaw('COUNT(COALESCE(sent_at, skipped_at, failed_at, uncertain_at)) AS handled')
+            ->groupBy('recipient_locale')
+            ->get();
+
+        foreach ($groups as $group) {
+            $language = match ($group->recipient_locale) {
+                'en' => 'EN',
+                'fr' => 'FR',
+                default => 'Unknown',
+            };
+
+            foreach (['included', 'handled', 'submitted'] as $metric) {
+                $totals[$language][$metric] += (int) $group->{$metric};
+            }
+        }
+
+        return $totals;
     }
 
     /** @return array{id: int, attempts: int, outcome: string, detail: ?string, time: ?string, retry: bool} */
     private function diagnostic(AnnouncementEmailDelivery $delivery, AnnouncementDeliveryStatusService $status): array
     {
         $event = $delivery->sent_at ?? $delivery->skipped_at ?? $delivery->failed_at ?? $delivery->uncertain_at ?? $delivery->sending_at;
+        $deferred = $event === null && $delivery->next_attempt_at?->isFuture();
         $detail = match (true) {
             $delivery->failure_reason === 'Recap campaign delivery window closed.' => 'Expired',
             $delivery->failure_reason === 'Recipient opted out before delivery.' => 'Opted out',
             $delivery->failure_reason === 'Recipient email changed before delivery.' => 'Address changed',
             $delivery->uncertain_at !== null => 'Outcome unknown',
-            $event === null && AutomatedEmailCapacityService::isRoutineDeferral($delivery->failure_reason ?? '') => 'Capacity wait',
-            $event === null && $delivery->next_attempt_at?->isFuture() => 'Deferred',
+            $event === null && AutomatedEmailCapacityService::isRoutineDeferral($delivery->failure_reason ?? '') => $deferred ? 'Capacity wait' : 'Previous capacity wait',
+            $event === null && AutomatedEmailCapacityService::isCapacityCheckFailure($delivery->failure_reason ?? '') => $deferred ? 'Capacity check failed' : 'Previous capacity check failed',
+            $deferred => 'Deferred',
             $delivery->sending_at !== null && ! $delivery->sent_at => 'Attempt started',
             default => null,
         };
