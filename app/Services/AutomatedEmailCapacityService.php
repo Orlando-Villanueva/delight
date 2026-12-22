@@ -17,6 +17,27 @@ class AutomatedEmailCapacityService
 
     private const string ROLLING_LIMIT_DEFERRAL = 'Waiting for the shared 200-email rolling 24-hour allowance.';
 
+    private const string UNKNOWN_TRANSPORT = 'Email capacity is unknown for the configured transport.';
+
+    private const string ACCESS_NOT_CONFIGURED = 'Brevo capacity access is not configured.';
+
+    private const string CAPACITY_UNAVAILABLE = 'Brevo capacity is unavailable; waiting for a fresh check.';
+
+    private const string VERIFICATION_FAILED = 'Brevo capacity could not be verified.';
+
+    private const string INVALID_ALLOWANCE = 'Brevo returned an unknown or invalid email allowance.';
+
+    public static function isCapacityCheckFailure(string $reason): bool
+    {
+        return in_array($reason, [
+            self::UNKNOWN_TRANSPORT,
+            self::ACCESS_NOT_CONFIGURED,
+            self::CAPACITY_UNAVAILABLE,
+            self::VERIFICATION_FAILED,
+            self::INVALID_ALLOWANCE,
+        ], true);
+    }
+
     public static function isRoutineDeferral(string $reason): bool
     {
         return in_array($reason, [self::HEADROOM_DEFERRAL, self::ROLLING_LIMIT_DEFERRAL], true);
@@ -44,13 +65,13 @@ class AutomatedEmailCapacityService
         }
 
         if ($mailer !== 'smtp' || ! in_array($host, ['smtp-relay.brevo.com', 'smtp-relay.sendinblue.com'], true)) {
-            return 'Email capacity is unknown for the configured transport.';
+            return self::UNKNOWN_TRANSPORT;
         }
 
         $key = config('services.brevo.capacity_api_key');
 
         if (! is_string($key) || trim($key) === '' || preg_match('/\s/', $key) === 1) {
-            return 'Brevo capacity access is not configured.';
+            return self::ACCESS_NOT_CONFIGURED;
         }
 
         try {
@@ -59,13 +80,13 @@ class AutomatedEmailCapacityService
                 ->withOptions(['allow_redirects' => false])
                 ->get('https://api.brevo.com/v3/account'));
         } catch (ConnectionException) {
-            return 'Brevo capacity is unavailable; waiting for a fresh check.';
+            return self::CAPACITY_UNAVAILABLE;
         }
 
         $plans = $response->json('plan');
 
         if (! $response->ok() || ! is_array($plans)) {
-            return 'Brevo capacity could not be verified.';
+            return self::VERIFICATION_FAILED;
         }
 
         $emailPlans = collect($plans)->filter(fn ($plan): bool => is_array($plan)
@@ -75,7 +96,7 @@ class AutomatedEmailCapacityService
 
         if ((! is_int($credits) && ! is_float($credits)) || ! is_finite((float) $credits)
             || $credits < 0 || floor($credits) !== (float) $credits) {
-            return 'Brevo returned an unknown or invalid email allowance.';
+            return self::INVALID_ALLOWANCE;
         }
 
         if ($credits <= self::ACCOUNT_EMAIL_HEADROOM) {

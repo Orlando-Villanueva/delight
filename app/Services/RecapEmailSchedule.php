@@ -61,6 +61,12 @@ class RecapEmailSchedule
             return null;
         }
 
+        return $this->statusFor($record);
+    }
+
+    /** @return array<string, bool|int|string|null> */
+    public function statusFor(Announcement $record): array
+    {
         $now = now();
         $summary = $this->deliveryStatus->summarize($record);
         $next = $this->nextCheckAt($record, $now);

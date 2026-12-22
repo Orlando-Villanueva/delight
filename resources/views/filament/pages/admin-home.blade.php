@@ -3,6 +3,7 @@
         <p>Choose Analytics or Announcements from the navigation to manage Delight.</p>
     </x-filament::section>
     <x-filament::section heading="2026 recap email">
+        <x-filament::link :href="\App\Filament\Pages\EmailCampaigns::getUrl()">View email campaigns</x-filament::link>
         @if ($recapCampaign === null)
             <p>The campaign is awaiting authorization.</p>
         @else

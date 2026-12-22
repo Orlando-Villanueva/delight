@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\AdminHome;
+use App\Filament\Pages\EmailCampaigns;
 use App\Filament\Resources\Announcements\AnnouncementResource;
 use App\Http\Middleware\AuthenticateAdminPanel;
 use App\Http\Middleware\SecurityHeadersMiddleware;
@@ -36,7 +37,7 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Blue,
             ])
-            ->pages([AdminHome::class])
+            ->pages([AdminHome::class, EmailCampaigns::class])
             ->resources([AnnouncementResource::class])
             ->navigationItems([
                 NavigationItem::make('Analytics')
