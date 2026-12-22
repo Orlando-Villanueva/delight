@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\AnnouncementEmailDelivery;
 use App\Services\AnnouncementDeliveryStatusService;
 use App\Services\AutomatedEmailCapacityService;
+use App\Services\MarketingEmailSuppression;
 use App\Services\RecapEmailSchedule;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
@@ -137,6 +138,7 @@ class EmailCampaigns extends Page
             $delivery->failure_reason === 'Recap campaign delivery window closed.' => 'Expired',
             $delivery->failure_reason === 'Recipient opted out before delivery.' => 'Opted out',
             $delivery->failure_reason === 'Recipient email changed before delivery.' => 'Address changed',
+            $delivery->failure_reason === MarketingEmailSuppression::SKIP_REASON => 'Delivery suppression',
             $delivery->uncertain_at !== null => 'Outcome unknown',
             $event === null && AutomatedEmailCapacityService::isRoutineDeferral($delivery->failure_reason ?? '') => $deferred ? 'Capacity wait' : 'Previous capacity wait',
             $event === null && AutomatedEmailCapacityService::isCapacityCheckFailure($delivery->failure_reason ?? '') => $deferred ? 'Capacity check failed' : 'Previous capacity check failed',

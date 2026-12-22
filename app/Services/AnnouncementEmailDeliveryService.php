@@ -56,7 +56,8 @@ class AnnouncementEmailDeliveryService
             ->select(['id', 'email'])
             ->lazyById(100)
             ->filter(fn (User $user): bool => is_string($user->email)
-                && filter_var($user->email, FILTER_VALIDATE_EMAIL) !== false);
+                && filter_var($user->email, FILTER_VALIDATE_EMAIL) !== false
+                && ! app(MarketingEmailSuppression::class)->isSuppressed($user->email));
     }
 
     /**
@@ -183,6 +184,10 @@ class AnnouncementEmailDeliveryService
             return $this->skipDelivery($delivery, 'Recipient opted out before delivery.');
         }
 
+        if (app(MarketingEmailSuppression::class)->isSuppressed($delivery->recipient_email)) {
+            return $this->skipDelivery($delivery, MarketingEmailSuppression::SKIP_REASON);
+        }
+
         $deferral = app(AutomatedEmailCapacityService::class)->reserve('announcement');
 
         if ($deferral !== null) {
@@ -212,6 +217,11 @@ class AnnouncementEmailDeliveryService
             if ($delivery->user?->email !== $delivery->recipient_email) {
                 return $this->skipDelivery($delivery, 'Recipient email changed before delivery.');
             }
+        }
+
+        // Capacity verification can take several seconds; re-check changed suppression before claiming.
+        if (app(MarketingEmailSuppression::class)->isSuppressed($delivery->recipient_email)) {
+            return $this->skipDelivery($delivery, MarketingEmailSuppression::SKIP_REASON);
         }
 
         $messageId = $delivery->message_id ?: $this->messageIdFor($delivery);

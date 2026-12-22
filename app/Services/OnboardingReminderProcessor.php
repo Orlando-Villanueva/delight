@@ -66,7 +66,8 @@ class OnboardingReminderProcessor
 
             $isEligibleToSend = ! $user->readingLogs()->exists()
                 && $user->celebrated_first_reading_at === null
-                && $user->marketing_emails_opted_out_at === null;
+                && $user->marketing_emails_opted_out_at === null
+                && ! app(MarketingEmailSuppression::class)->isSuppressed($user->email, $referenceMoment);
 
             $clearedMarker = User::query()
                 ->whereKey($user->id)
@@ -101,7 +102,8 @@ class OnboardingReminderProcessor
 
                 $isEligibleToSend = ! $freshUser->readingLogs()->exists()
                     && $freshUser->celebrated_first_reading_at === null
-                    && $freshUser->marketing_emails_opted_out_at === null;
+                    && $freshUser->marketing_emails_opted_out_at === null
+                    && ! app(MarketingEmailSuppression::class)->isSuppressed($freshUser->email);
 
                 if (! $isEligibleToSend) {
                     return;

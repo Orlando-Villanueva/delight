@@ -43,7 +43,7 @@ class RecapEmailCampaign
     /** @return array<string, int|string> */
     public function preview(CarbonInterface $cutoff): array
     {
-        $counts = array_fill_keys(['en', 'fr', 'opted_out', 'invalid_email', 'account_after_cutoff', 'no_qualifying_log'], 0);
+        $counts = array_fill_keys(['en', 'fr', 'opted_out', 'invalid_email', 'suppressed', 'account_after_cutoff', 'no_qualifying_log'], 0);
 
         foreach ($this->accounts($cutoff) as $user) {
             $counts[$this->audienceGroup($user, $cutoff)]++;
@@ -142,6 +142,7 @@ class RecapEmailCampaign
             $user->created_at->gt($cutoff) => 'account_after_cutoff',
             $user->marketing_emails_opted_out_at !== null => 'opted_out',
             filter_var($user->email, FILTER_VALIDATE_EMAIL) === false => 'invalid_email',
+            app(MarketingEmailSuppression::class)->isSuppressed($user->email, $cutoff) => 'suppressed',
             $user->first_recap_date === null,
             substr($user->first_recap_date, 0, 10) > $this->calendar->nowFor($user, $cutoff)->toDateString() => 'no_qualifying_log',
             $user->preferredLocale() === 'fr' => 'fr',
