@@ -5,9 +5,9 @@ namespace App\Services;
 use App\Models\Announcement;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Generator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\LazyCollection;
 use Illuminate\Validation\ValidationException;
 
 class RecapEmailCampaign
@@ -45,8 +45,8 @@ class RecapEmailCampaign
     {
         $counts = array_fill_keys(['en', 'fr', 'opted_out', 'invalid_email', 'suppressed', 'account_after_cutoff', 'no_qualifying_log'], 0);
 
-        foreach ($this->accounts($cutoff) as $user) {
-            $counts[$this->audienceGroup($user, $cutoff)]++;
+        foreach ($this->audience($cutoff) as [, $group]) {
+            $counts[$group]++;
         }
 
         return [
@@ -108,9 +108,7 @@ class RecapEmailCampaign
                 return $campaign;
             }
 
-            foreach ($this->accounts($cutoff) as $user) {
-                $group = $this->audienceGroup($user, $cutoff);
-
+            foreach ($this->audience($cutoff) as [$user, $group]) {
                 if (isset(self::COPY[$group])) {
                     $campaign->emailDeliveries()->create([
                         'user_id' => $user->id,
@@ -126,23 +124,31 @@ class RecapEmailCampaign
         });
     }
 
-    /** @return LazyCollection<int, User> */
-    private function accounts(CarbonInterface $cutoff): LazyCollection
+    /** @return Generator<int, array{User, string}> */
+    private function audience(CarbonInterface $cutoff): Generator
     {
-        return User::query()
+        $accounts = User::query()
             ->select(['id', 'email', 'created_at', 'marketing_emails_opted_out_at', 'preferred_locale', 'reading_timezone'])
             ->withMin(['readingLogs as first_recap_date' => fn (Builder $query): Builder => $query
                 ->inRecapYear(self::YEAR)->where('reading_logs.created_at', '<=', $cutoff)], 'date_read')
             ->lazyById(200);
+
+        foreach ($accounts->chunk(200) as $users) {
+            $suppressed = app(MarketingEmailSuppression::class)->suppressedHashes($users->pluck('email')->all(), $cutoff);
+            foreach ($users as $user) {
+                $isSuppressed = isset($suppressed[MarketingEmailSuppression::emailHash($user->email)]);
+                yield [$user, $this->audienceGroup($user, $cutoff, $isSuppressed)];
+            }
+        }
     }
 
-    private function audienceGroup(User $user, CarbonInterface $cutoff): string
+    private function audienceGroup(User $user, CarbonInterface $cutoff, bool $suppressed): string
     {
         return match (true) {
             $user->created_at->gt($cutoff) => 'account_after_cutoff',
             $user->marketing_emails_opted_out_at !== null => 'opted_out',
             filter_var($user->email, FILTER_VALIDATE_EMAIL) === false => 'invalid_email',
-            app(MarketingEmailSuppression::class)->isSuppressed($user->email, $cutoff) => 'suppressed',
+            $suppressed => 'suppressed',
             $user->first_recap_date === null,
             substr($user->first_recap_date, 0, 10) > $this->calendar->nowFor($user, $cutoff)->toDateString() => 'no_qualifying_log',
             $user->preferredLocale() === 'fr' => 'fr',

@@ -39,7 +39,7 @@ class ManageMarketingEmailSuppression extends Command
         if (! preg_match('/\A[a-f0-9]{64}\z/', $hash)
             || ! in_array($action, [MarketingEmailSuppression::HARD_BOUNCE, MarketingEmailSuppression::REPEATED_SOFT_BOUNCE, 'release'], true)
             || ($action === MarketingEmailSuppression::REPEATED_SOFT_BOUNCE && $expiresAt === null)
-            || ($action !== MarketingEmailSuppression::REPEATED_SOFT_BOUNCE && $until !== null)) {
+            || ($action !== MarketingEmailSuppression::REPEATED_SOFT_BOUNCE && $this->input->hasParameterOption('--until', true))) {
             $this->error('Supply a valid address hash and action, with an explicit future UTC expiry (up to 90 days) for a repeated soft bounce only.');
 
             return self::FAILURE;

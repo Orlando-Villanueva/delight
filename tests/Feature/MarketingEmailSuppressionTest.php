@@ -2,10 +2,13 @@
 
 use App\Mail\AnnouncementEmail;
 use App\Mail\ChurnRecoveryEmail;
+use App\Mail\OnboardingReminderEmail;
 use App\Models\Announcement;
 use App\Models\ReadingLog;
 use App\Models\User;
 use App\Notifications\CustomResetPasswordNotification;
+use App\Services\AnnouncementEmailDeliveryService;
+use App\Services\AutomatedEmailCapacityService;
 use App\Services\MarketingEmailSuppression;
 use App\Services\OnboardingReminderProcessor;
 use App\Services\RecapEmailCampaign;
@@ -139,4 +142,79 @@ it('shows suppression as a distinct private-safe skip reason on the campaign das
     $this->actingAs(User::factory()->create(['email' => config('mail.admin_address')]))
         ->get('/admin/email-campaigns?outcome=skipped')->assertOk()
         ->assertSee('Delivery suppression')->assertDontSee($reader->email);
+});
+
+it('rejects a bare expiry option without applying a permanent change', function (string $action) {
+    $hash = MarketingEmailSuppression::emailHash('reader@example.test');
+    $this->artisan("marketing:email-suppression {$action} {$hash} --until --apply")->assertFailed();
+    $this->assertDatabaseCount('marketing_email_suppressions', 0);
+})->with(['hard-bounce', 'release']);
+
+it('honours an unsubscribe during ordinary announcement capacity verification', function () {
+    $reader = User::factory()->create();
+    $broadcast = Announcement::factory()->create(['email_broadcast_authorized_at' => now(), 'email_audience_finalized_at' => now()]);
+    $delivery = $broadcast->emailDeliveries()->create(['user_id' => $reader->id, 'recipient_email' => $reader->email]);
+    $this->mock(AutomatedEmailCapacityService::class)->shouldReceive('reserve')->once()->andReturnUsing(function () use ($reader): void {
+        $reader->update(['marketing_emails_opted_out_at' => now()]);
+    });
+
+    expect(app(AnnouncementEmailDeliveryService::class)->processDelivery($delivery))->toBe('skipped');
+    expect($delivery->refresh()->attempt_count)->toBe(0)
+        ->and($delivery->failure_reason)->toBe('Recipient opted out before delivery.');
+    Mail::assertNothingSent();
+});
+
+it('retains only onboarding reminders that can outlast suppression', function (bool $duringCapacity, ?string $until, bool $retry, int $age = 16) {
+    $requested = now()->subHours($age);
+    $reader = User::factory()->create(['onboarding_reminder_requested_at' => $requested]);
+    $suppress = function () use ($reader, $until): void {
+        suppressMarketingAddress($reader, $until ? 'repeated-soft-bounce' : 'hard-bounce', $until);
+    };
+    if ($duringCapacity) {
+        $this->mock(AutomatedEmailCapacityService::class)->shouldReceive('reserve')->once()->andReturnUsing($suppress);
+    } else {
+        $suppress();
+    }
+
+    $processor = app(OnboardingReminderProcessor::class);
+    $status = $processor->process($reader->id);
+    Mail::assertNothingSent();
+    if (! $retry) {
+        expect($status)->toBe(OnboardingReminderProcessor::STATUS_SKIPPED)
+            ->and($reader->fresh()->onboarding_reminder_requested_at)->toBeNull();
+
+        return;
+    }
+
+    expect($status)->toBe(OnboardingReminderProcessor::STATUS_DEFERRED)
+        ->and($reader->fresh()->onboarding_reminder_requested_at->equalTo($requested))->toBeTrue();
+    app()->forgetInstance(AutomatedEmailCapacityService::class);
+    $this->travel(24)->hours();
+    expect($processor->process($reader->id))->toBe(OnboardingReminderProcessor::STATUS_SENT)
+        ->and($reader->fresh()->onboarding_reminder_requested_at)->toBeNull();
+    Mail::assertSent(OnboardingReminderEmail::class, 1);
+})->with([
+    'short cooldown' => [false, '2026-12-23', true],
+    'short cooldown during verification' => [true, '2026-12-23', true],
+    'expiry exactly at deadline' => [false, '2026-12-23', false, 39],
+    'long cooldown' => [false, '2026-12-24', false],
+    'permanent bounce during verification' => [true, null, false],
+]);
+
+it('loads suppression once per audience chunk for both previews', function () {
+    $readers = User::factory(201)->create(['created_at' => now()->subDay()]);
+    suppressMarketingAddress($readers->first());
+    suppressMarketingAddress($readers->last());
+    $lookups = 0;
+    DB::listen(function ($query) use (&$lookups): void {
+        if (str_contains($query->sql, 'marketing_email_suppressions')) {
+            $lookups++;
+        }
+    });
+
+    expect(app(AnnouncementEmailDeliveryService::class)->estimateAudience(now())['eligible_recipients'])->toBe(199);
+    expect($lookups)->toBe(3);
+    $lookups = 0;
+    expect(app(RecapEmailCampaign::class)->preview(now())['suppressed'])->toBe(2);
+    expect($lookups)->toBe(2);
 });

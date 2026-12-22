@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\OnboardingReminderEmail;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -28,13 +29,13 @@ class OnboardingReminderProcessor
 
     public function process(int $userId, ?CarbonInterface $referenceTime = null): string
     {
-        $shouldEvaluateSend = false;
+        $status = self::STATUS_SKIPPED;
         $markerToRestore = null;
         $timezone = config('app.timezone');
         $referenceMoment = ($referenceTime ?? now())->copy();
         $now = $referenceMoment->copy()->setTimezone($timezone);
 
-        DB::transaction(function () use ($userId, $now, $timezone, $referenceMoment, &$shouldEvaluateSend, &$markerToRestore): void {
+        DB::transaction(function () use ($userId, $now, $timezone, $referenceMoment, &$status, &$markerToRestore): void {
             $user = User::query()
                 ->whereKey($userId)
                 ->lockForUpdate()
@@ -55,57 +56,37 @@ class OnboardingReminderProcessor
                 return;
             }
 
-            if ($marker->copy()->addHours(self::MAX_REMINDER_AGE_HOURS)->lte($referenceMoment)) {
-                User::query()
-                    ->whereKey($user->id)
-                    ->where('onboarding_reminder_requested_at', $rawMarker)
-                    ->update(['onboarding_reminder_requested_at' => null]);
-
+            $status = $this->ineligibleStatus($user, $marker, $referenceMoment);
+            if ($status === self::STATUS_DEFERRED) {
                 return;
             }
-
-            $isEligibleToSend = ! $user->readingLogs()->exists()
-                && $user->celebrated_first_reading_at === null
-                && $user->marketing_emails_opted_out_at === null
-                && ! app(MarketingEmailSuppression::class)->isSuppressed($user->email, $referenceMoment);
 
             $clearedMarker = User::query()
                 ->whereKey($user->id)
                 ->where('onboarding_reminder_requested_at', $rawMarker)
                 ->update(['onboarding_reminder_requested_at' => null]);
 
-            if ($clearedMarker !== 1) {
-                return;
+            if ($clearedMarker === 1 && $status === null) {
+                $markerToRestore = $rawMarker;
             }
-
-            if (! $isEligibleToSend) {
-                return;
-            }
-
-            $shouldEvaluateSend = true;
-            $markerToRestore = $rawMarker;
         });
 
-        if (! $shouldEvaluateSend || $markerToRestore === null) {
-            return self::STATUS_SKIPPED;
+        if ($markerToRestore === null) {
+            return $status ?? self::STATUS_SKIPPED;
         }
 
         $mailSent = false;
 
         try {
-            $sent = $this->emailService->sendWithErrorHandling(function () use ($userId, &$mailSent): void {
+            $sent = $this->emailService->sendWithErrorHandling(function () use ($userId, $markerToRestore, &$mailSent, &$status): void {
                 $freshUser = User::query()->whereKey($userId)->first();
 
                 if (! $freshUser) {
                     return;
                 }
 
-                $isEligibleToSend = ! $freshUser->readingLogs()->exists()
-                    && $freshUser->celebrated_first_reading_at === null
-                    && $freshUser->marketing_emails_opted_out_at === null
-                    && ! app(MarketingEmailSuppression::class)->isSuppressed($freshUser->email);
-
-                if (! $isEligibleToSend) {
+                $status = $this->ineligibleStatus($freshUser, CarbonImmutable::parse($markerToRestore), now());
+                if ($status !== null) {
                     return;
                 }
 
@@ -129,11 +110,31 @@ class OnboardingReminderProcessor
             return $this->emailService->capacityDeferral !== null ? self::STATUS_DEFERRED : self::STATUS_FAILED;
         }
 
-        if (! $mailSent) {
+        if ($status === self::STATUS_DEFERRED) {
+            $this->restoreReminderMarker($userId, $markerToRestore);
+
+            return self::STATUS_DEFERRED;
+        }
+
+        return $mailSent ? self::STATUS_SENT : self::STATUS_SKIPPED;
+    }
+
+    private function ineligibleStatus(User $user, CarbonInterface $requestedAt, CarbonInterface $at): ?string
+    {
+        $deadline = $requestedAt->copy()->addHours(self::MAX_REMINDER_AGE_HOURS);
+        if ($deadline->lte($at) || $user->marketing_emails_opted_out_at !== null
+            || $user->celebrated_first_reading_at !== null || $user->readingLogs()->exists()) {
             return self::STATUS_SKIPPED;
         }
 
-        return self::STATUS_SENT;
+        $suppression = app(MarketingEmailSuppression::class)->activeSuppression($user->email, $at);
+        if (! $suppression) {
+            return null;
+        }
+
+        return $suppression->expires_at !== null && CarbonImmutable::parse($suppression->expires_at, 'UTC')->lt($deadline)
+            ? self::STATUS_DEFERRED
+            : self::STATUS_SKIPPED;
     }
 
     private function restoreReminderMarker(int $userId, string $marker): void
