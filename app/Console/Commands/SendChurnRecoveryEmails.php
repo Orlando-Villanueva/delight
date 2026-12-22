@@ -7,6 +7,7 @@ use App\Models\ChurnRecoveryCampaign;
 use App\Models\ChurnRecoveryEmail;
 use App\Models\User;
 use App\Services\EmailService;
+use App\Services\MarketingEmailSuppression;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Cache;
@@ -128,6 +129,10 @@ class SendChurnRecoveryEmails extends Command
             return;
         }
 
+        if (app(MarketingEmailSuppression::class)->isSuppressed($user->email)) {
+            return;
+        }
+
         $emailNumber = $this->nextDueEmailNumber($campaign, $user);
 
         if ($emailNumber === null) {
@@ -198,6 +203,10 @@ class SendChurnRecoveryEmails extends Command
 
     private function canStartCampaign(User $user): bool
     {
+        if (app(MarketingEmailSuppression::class)->isSuppressed($user->email)) {
+            return false;
+        }
+
         $lastCampaign = ChurnRecoveryCampaign::query()
             ->where('user_id', $user->id)
             ->where('campaign_key', self::CAMPAIGN_KEY)
@@ -284,8 +293,21 @@ class SendChurnRecoveryEmails extends Command
                 return true;
             }
 
-            $success = $emailService->sendWithErrorHandling(function () use ($user, $emailNumber): void {
-                $lastReadingLog = $user->latestReadingLog;
+            $user = $user->fresh();
+            if (! $user || $user->marketing_emails_opted_out_at !== null
+                || app(MarketingEmailSuppression::class)->isSuppressed($user->email)) {
+                return false;
+            }
+
+            $mailSent = false;
+            $success = $emailService->sendWithErrorHandling(function () use ($user, $emailNumber, &$mailSent): void {
+                $freshUser = $user->fresh();
+                if (! $freshUser || $freshUser->email !== $user->email || $freshUser->marketing_emails_opted_out_at !== null
+                    || app(MarketingEmailSuppression::class)->isSuppressed($freshUser->email)) {
+                    return;
+                }
+
+                $lastReadingLog = $freshUser->latestReadingLog;
 
                 Mail::to($user->email)->send(
                     new ChurnRecoveryEmailMailable(
@@ -296,9 +318,10 @@ class SendChurnRecoveryEmails extends Command
                         $lastReadingLog?->chapter,
                     )
                 );
+                $mailSent = true;
             }, "reading-log-reengagement-{$emailNumber}");
 
-            if (! $success) {
+            if (! $success || ! $mailSent) {
                 return false;
             }
 

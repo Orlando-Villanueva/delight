@@ -55,8 +55,14 @@ class AnnouncementEmailDeliveryService
             ->whereNull('marketing_emails_opted_out_at')
             ->select(['id', 'email'])
             ->lazyById(100)
-            ->filter(fn (User $user): bool => is_string($user->email)
-                && filter_var($user->email, FILTER_VALIDATE_EMAIL) !== false);
+            ->chunk(100)
+            ->flatMap(function (LazyCollection $users): LazyCollection {
+                $valid = $users->filter(fn (User $user): bool => is_string($user->email)
+                    && filter_var($user->email, FILTER_VALIDATE_EMAIL) !== false);
+                $suppressed = app(MarketingEmailSuppression::class)->suppressedHashes($valid->pluck('email')->all());
+
+                return $valid->reject(fn (User $user): bool => isset($suppressed[MarketingEmailSuppression::emailHash($user->email)]));
+            });
     }
 
     /**
@@ -183,6 +189,10 @@ class AnnouncementEmailDeliveryService
             return $this->skipDelivery($delivery, 'Recipient opted out before delivery.');
         }
 
+        if (app(MarketingEmailSuppression::class)->isSuppressed($delivery->recipient_email)) {
+            return $this->skipDelivery($delivery, MarketingEmailSuppression::SKIP_REASON);
+        }
+
         $deferral = app(AutomatedEmailCapacityService::class)->reserve('announcement');
 
         if ($deferral !== null) {
@@ -200,18 +210,24 @@ class AnnouncementEmailDeliveryService
             return 'deferred';
         }
 
-        if ($isRecapCampaign) {
-            if ($delivery->announcement->ends_at?->isFuture() !== true) {
-                return $this->skipDelivery($delivery, 'Recap campaign delivery window closed.');
-            }
+        if ($isRecapCampaign && $delivery->announcement->ends_at?->isFuture() !== true) {
+            return $this->skipDelivery($delivery, 'Recap campaign delivery window closed.');
+        }
 
-            $delivery->load('user');
-            if ($delivery->user?->marketing_emails_opted_out_at !== null) {
-                return $this->skipDelivery($delivery, 'Recipient opted out before delivery.');
-            }
-            if ($delivery->user?->email !== $delivery->recipient_email) {
-                return $this->skipDelivery($delivery, 'Recipient email changed before delivery.');
-            }
+        // Capacity verification can take several seconds. Refresh eligibility before claiming.
+        $delivery->load('user');
+        if (! $delivery->user) {
+            return 'ignored';
+        }
+        if ($delivery->user->marketing_emails_opted_out_at !== null) {
+            return $this->skipDelivery($delivery, 'Recipient opted out before delivery.');
+        }
+        if ($isRecapCampaign && $delivery->user->email !== $delivery->recipient_email) {
+            return $this->skipDelivery($delivery, 'Recipient email changed before delivery.');
+        }
+
+        if (app(MarketingEmailSuppression::class)->isSuppressed($delivery->recipient_email)) {
+            return $this->skipDelivery($delivery, MarketingEmailSuppression::SKIP_REASON);
         }
 
         $messageId = $delivery->message_id ?: $this->messageIdFor($delivery);

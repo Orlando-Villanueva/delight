@@ -43,7 +43,7 @@ class SendOnboardingReminders extends Command
 
         $this->info($message);
         if ($summary[OnboardingReminderProcessor::STATUS_DEFERRED] > 0) {
-            $this->info($summary[OnboardingReminderProcessor::STATUS_DEFERRED].' onboarding reminders deferred for capacity.');
+            $this->info($summary[OnboardingReminderProcessor::STATUS_DEFERRED].' onboarding reminders deferred.');
         }
 
         Log::info($message, $summary);
