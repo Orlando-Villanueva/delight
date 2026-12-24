@@ -30,7 +30,7 @@
         <section v-if="state.reading" class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" aria-labelledby="reading-title">
             <div class="p-4 sm:p-6">
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <h2 id="reading-title" class="text-lg font-semibold text-gray-900 dark:text-white">{{ copy.day }} {{ state.dayNumber }}<span class="hidden sm:inline"> {{ copy.dayReading }}</span></h2>
+                    <h2 id="reading-title" class="text-lg font-semibold text-gray-900 dark:text-white">{{ copy.day }} {{ state.dayNumber }}<span class="hidden sm:inline">{{ ' ' + copy.dayReading }}</span></h2>
                     <button v-if="canLog && !state.reading.allCompleted" type="button" :disabled="Boolean(pending)" class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-accent-500 px-3 text-sm font-medium text-white hover:bg-accent-600 focus-visible:outline-2 focus-visible:outline-accent-500 disabled:cursor-wait disabled:opacity-60" @click="mutate('logAll')"><span v-if="pending === 'logAll'">{{ copy.saving }}</span><template v-else><span class="sm:hidden">{{ copy.completeDay }}</span><span class="hidden sm:inline">{{ copy.markDayComplete }}</span></template></button>
                     <span v-else-if="state.reading.allCompleted" class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-green-100 px-3 text-sm font-medium text-green-800 dark:bg-green-900/30 dark:text-green-300">{{ copy.completedAll }}</span>
                 </div>
