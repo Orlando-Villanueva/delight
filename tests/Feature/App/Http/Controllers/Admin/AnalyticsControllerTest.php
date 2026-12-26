@@ -104,3 +104,23 @@ it('shows an empty chart state for accounts without signup timestamps', function
     $this->actingAs($this->admin)->get('/admin/analytics')
         ->assertOk()->assertSee('No dated signups through today')->assertDontSee('<canvas', false);
 });
+
+it('keeps growth labels and data on the same reporting date across midnight', function () {
+    config(['analytics.snapshot_timezone' => 'UTC']);
+    $this->travelTo(Carbon::parse('2026-02-06 23:59:59 UTC'));
+    ReadingLog::factory()->for($this->admin)->create(['date_read' => '2026-01-31']);
+
+    $this->app->resolving(AdminGrowthService::class, function () {
+        $this->travelTo(Carbon::parse('2026-02-07 00:00:01 UTC'));
+    });
+
+    $this->actingAs($this->admin)->get('/admin/analytics')
+        ->assertOk()
+        ->assertSeeTextInOrder(['Weekly active readers', '1', 'Jan 31 – Feb 6'])
+        ->assertSee('2026-02-06 to 2026-02-06 · 1 signup');
+
+    $this->get('/admin/analytics')
+        ->assertOk()
+        ->assertSeeTextInOrder(['Weekly active readers', '0', 'Feb 1 – Feb 7'])
+        ->assertSee('2026-02-06 to 2026-02-07 · 1 signup');
+});

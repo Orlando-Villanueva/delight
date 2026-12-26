@@ -14,14 +14,12 @@ class AdminGrowthService
      *
      * @return array{timezone: string, today: string, series: array<string, int>, total: int, weekly: int, new: int, returning: int, cohort: int, retained: int}
      */
-    public function report(): array
+    public function report(CarbonImmutable $today): array
     {
-        $timezone = (string) config('analytics.snapshot_timezone');
-        $today = CarbonImmutable::now($timezone)->startOfDay();
         $series = $this->signupSeries($today);
 
         return [
-            'timezone' => $timezone,
+            'timezone' => $today->timezoneName,
             'today' => $today->toDateString(),
             'series' => $series,
             'total' => last($series) ?: 0,

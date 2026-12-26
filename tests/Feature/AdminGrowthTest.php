@@ -7,11 +7,12 @@ use Carbon\CarbonImmutable;
 
 beforeEach(function () {
     config(['analytics.snapshot_timezone' => 'America/Los_Angeles', 'app.timezone' => 'America/New_York']);
-    $this->travelTo(CarbonImmutable::parse('2026-12-23 12:00:00', 'America/Los_Angeles'));
+    $this->today = CarbonImmutable::parse('2026-12-23', 'America/Los_Angeles');
+    $this->travelTo($this->today);
 });
 
 it('returns empty growth metrics when there are no accounts or readings', function () {
-    expect(app(AdminGrowthService::class)->report())->toBe([
+    expect(app(AdminGrowthService::class)->report($this->today))->toBe([
         'timezone' => 'America/Los_Angeles', 'today' => '2026-12-23', 'series' => [], 'total' => 0,
         'weekly' => 0, 'new' => 0, 'returning' => 0, 'cohort' => 0, 'retained' => 0,
     ]);
@@ -24,7 +25,7 @@ it('converts stored signup timestamps and fills dates without signups through to
     User::factory()->create(['created_at' => '2026-12-24 02:59:59']);
     User::factory()->create(['created_at' => '2026-12-24 03:00:00']);
 
-    $report = app(AdminGrowthService::class)->report();
+    $report = app(AdminGrowthService::class)->report($this->today);
 
     expect($report['series'])->toBe([
         '2026-12-19' => 1, '2026-12-20' => 1, '2026-12-21' => 1,
@@ -35,8 +36,14 @@ it('converts stored signup timestamps and fills dates without signups through to
 it('counts unique readers by their first reading and mature week-two activity', function () {
     $makeReader = function (array $dates): User {
         $user = User::factory()->create();
-        foreach ($dates as $date) {
-            ReadingLog::factory()->for($user)->create(['date_read' => $date]);
+        foreach ($dates as $index => $date) {
+            $chapter = $index + 1;
+            ReadingLog::factory()->for($user)->create([
+                'date_read' => $date,
+                'book_id' => 1,
+                'chapter' => $chapter,
+                'passage_text' => "Genesis {$chapter}",
+            ]);
         }
 
         return $user;
@@ -56,7 +63,7 @@ it('counts unique readers by their first reading and mature week-two activity', 
     $deleted = $makeReader(['2026-12-22']);
     $deleted->delete();
 
-    $report = app(AdminGrowthService::class)->report();
+    $report = app(AdminGrowthService::class)->report($this->today);
 
     expect($report['weekly'])->toBe(6)
         ->and($report['new'])->toBe(3)

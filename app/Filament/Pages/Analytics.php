@@ -29,7 +29,7 @@ class Analytics extends Page
         $growth = rescue(fn () => Cache::remember(
             "admin_growth_v2:{$timezone}:{$today->toDateString()}",
             300,
-            fn () => app(AdminGrowthService::class)->report(),
+            fn () => app(AdminGrowthService::class)->report($today),
         ));
         $metrics = app(AdminAnalyticsService::class)->getDashboardMetrics();
         $year = AnnualRecapService::VUE_RECAP_YEAR;
