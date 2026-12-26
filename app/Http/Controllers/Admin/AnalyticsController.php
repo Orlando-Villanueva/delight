@@ -11,13 +11,6 @@ class AnalyticsController extends Controller
 {
     public function __construct(private AdminAnalyticsService $analyticsService) {}
 
-    public function index()
-    {
-        $metrics = $this->analyticsService->getDashboardMetrics();
-
-        return response()->htmx('admin.analytics.index', 'analytics-content', compact('metrics'));
-    }
-
     public function snapshot(Request $request): JsonResponse
     {
         $isTokenAuthenticated = $request->attributes->get('analytics_token_authenticated') === true;

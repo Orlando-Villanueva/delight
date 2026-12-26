@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\AdminHome;
+use App\Filament\Pages\Analytics;
 use App\Filament\Pages\EmailCampaigns;
 use App\Filament\Resources\Announcements\AnnouncementResource;
 use App\Http\Middleware\AuthenticateAdminPanel;
@@ -37,13 +38,9 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Blue,
             ])
-            ->pages([AdminHome::class, EmailCampaigns::class])
+            ->pages([AdminHome::class, Analytics::class, EmailCampaigns::class])
             ->resources([AnnouncementResource::class])
             ->navigationItems([
-                NavigationItem::make('Analytics')
-                    ->sort(1)
-                    ->icon('heroicon-o-chart-bar')
-                    ->url(fn (): string => route('admin.analytics.index')),
                 NavigationItem::make('Back to Delight')
                     ->sort(3)
                     ->icon('heroicon-o-arrow-left')
