@@ -45,94 +45,100 @@ class AdminAnalyticsService
             Cache::forget(self::CACHE_KEY_DASHBOARD);
         }
 
-        return Cache::remember(self::CACHE_KEY_DASHBOARD, self::CACHE_TTL_DASHBOARD, function () {
-            $totalUsers = User::count();
-            $usersWithReadings = User::has('readingLogs')->count();
-            $usersNoReadings = max(0, $totalUsers - $usersWithReadings);
+        return Cache::remember(self::CACHE_KEY_DASHBOARD, self::CACHE_TTL_DASHBOARD, fn () => $this->calculateDashboardMetrics());
+    }
 
-            $activeLast7Days = ReadingLog::where('date_read', '>=', now()->subDays(6)->toDateString())
-                ->distinct()
-                ->count('user_id');
+    /**
+     * Calculate the dashboard snapshot without reading or modifying the cache.
+     */
+    public function calculateDashboardMetrics(): array
+    {
+        $totalUsers = User::count();
+        $usersWithReadings = User::has('readingLogs')->count();
+        $usersNoReadings = max(0, $totalUsers - $usersWithReadings);
 
-            $inactiveOver30Days = $this->countInactiveUsers(30);
+        $activeLast7Days = ReadingLog::where('date_read', '>=', now()->subDays(6)->toDateString())
+            ->distinct()
+            ->count('user_id');
 
-            $usersWithActivePlan = ReadingPlanSubscription::where('is_active', true)
-                ->distinct()
-                ->count('user_id');
+        $inactiveOver30Days = $this->countInactiveUsers(30);
 
-            $avgReadingDaysPerUser = $this->getAverageReadingDaysPerUser();
-            $onboardingFunnel = $this->getOnboardingFunnelMetrics();
+        $usersWithActivePlan = ReadingPlanSubscription::where('is_active', true)
+            ->distinct()
+            ->count('user_id');
 
-            $onboardingRate = $totalUsers > 0
-                ? round(($usersWithReadings / $totalUsers) * 100, 1)
-                : 0.0;
+        $avgReadingDaysPerUser = $this->getAverageReadingDaysPerUser();
+        $onboardingFunnel = $this->getOnboardingFunnelMetrics();
 
-            $activation = $this->getActivationMetrics();
-            $churnRecovery = $this->getChurnRecoveryMetrics();
-            $thirtyToSixtyComparison = $this->getThirtyToSixtyComparisonMetrics();
+        $onboardingRate = $totalUsers > 0
+            ? round(($usersWithReadings / $totalUsers) * 100, 1)
+            : 0.0;
 
-            $weeklyActiveRate = $totalUsers > 0
-                ? round(($activeLast7Days / $totalUsers) * 100, 1)
-                : 0.0;
+        $activation = $this->getActivationMetrics();
+        $churnRecovery = $this->getChurnRecoveryMetrics();
+        $thirtyToSixtyComparison = $this->getThirtyToSixtyComparisonMetrics();
 
-            $onboardingStatus = $totalUsers === 0
-                ? 'neutral'
-                : ($onboardingRate >= 80 ? 'good' : 'warn');
+        $weeklyActiveRate = $totalUsers > 0
+            ? round(($activeLast7Days / $totalUsers) * 100, 1)
+            : 0.0;
 
-            $activationStatus = $activation['sample_size'] === 0
-                ? 'neutral'
-                : ($activation['avg_hours'] < 24 ? 'good' : 'warn');
+        $onboardingStatus = $totalUsers === 0
+            ? 'neutral'
+            : ($onboardingRate >= 80 ? 'good' : 'warn');
 
-            $churnStatus = $churnRecovery['total'] === 0
-                ? 'neutral'
-                : ($churnRecovery['rate'] >= 20 ? 'good' : 'warn');
+        $activationStatus = $activation['sample_size'] === 0
+            ? 'neutral'
+            : ($activation['avg_hours'] < 24 ? 'good' : 'warn');
 
-            return [
-                'generated_at' => now(),
-                'onboarding' => [
-                    'completed' => $usersWithReadings,
-                    'total' => $totalUsers,
-                    'rate' => $onboardingRate,
-                    'target' => 80,
-                    'status' => $onboardingStatus,
+        $churnStatus = $churnRecovery['total'] === 0
+            ? 'neutral'
+            : ($churnRecovery['rate'] >= 20 ? 'good' : 'warn');
+
+        return [
+            'generated_at' => now(),
+            'onboarding' => [
+                'completed' => $usersWithReadings,
+                'total' => $totalUsers,
+                'rate' => $onboardingRate,
+                'target' => 80,
+                'status' => $onboardingStatus,
+            ],
+            'onboarding_funnel' => $onboardingFunnel,
+            'activation' => [
+                'avg_hours' => $activation['avg_hours'],
+                'target_hours' => 24,
+                'sample_size' => $activation['sample_size'],
+                'status' => $activationStatus,
+            ],
+            'churn_recovery' => [
+                'successes' => $churnRecovery['successes'],
+                'total' => $churnRecovery['total'],
+                'rate' => $churnRecovery['rate'],
+                'status' => $churnStatus,
+                'comparisons' => [
+                    'inactive_30_60' => $thirtyToSixtyComparison,
                 ],
-                'onboarding_funnel' => $onboardingFunnel,
-                'activation' => [
-                    'avg_hours' => $activation['avg_hours'],
-                    'target_hours' => 24,
-                    'sample_size' => $activation['sample_size'],
-                    'status' => $activationStatus,
-                ],
-                'churn_recovery' => [
-                    'successes' => $churnRecovery['successes'],
-                    'total' => $churnRecovery['total'],
-                    'rate' => $churnRecovery['rate'],
-                    'status' => $churnStatus,
-                    'comparisons' => [
-                        'inactive_30_60' => $thirtyToSixtyComparison,
-                    ],
-                ],
-                'current_stats' => [
-                    'total_users' => $totalUsers,
-                    'users_with_readings' => $usersWithReadings,
-                    'users_no_readings' => $usersNoReadings,
-                    'active_last_7_days' => $activeLast7Days,
-                    'inactive_over_30_days' => $inactiveOver30Days,
-                    'users_with_active_plan' => $usersWithActivePlan,
-                    'avg_reading_days_per_user' => $avgReadingDaysPerUser,
-                ],
-                'weekly_activity_rate' => $weeklyActiveRate,
-                'insights' => $this->buildInsights(
-                    totalUsers: $totalUsers,
-                    onboardingRate: $onboardingRate,
-                    activationAvgHours: $activation['avg_hours'],
-                    activationSampleSize: $activation['sample_size'],
-                    churnRate: $churnRecovery['rate'],
-                    churnTotal: $churnRecovery['total'],
-                    weeklyActiveRate: $weeklyActiveRate
-                ),
-            ];
-        });
+            ],
+            'current_stats' => [
+                'total_users' => $totalUsers,
+                'users_with_readings' => $usersWithReadings,
+                'users_no_readings' => $usersNoReadings,
+                'active_last_7_days' => $activeLast7Days,
+                'inactive_over_30_days' => $inactiveOver30Days,
+                'users_with_active_plan' => $usersWithActivePlan,
+                'avg_reading_days_per_user' => $avgReadingDaysPerUser,
+            ],
+            'weekly_activity_rate' => $weeklyActiveRate,
+            'insights' => $this->buildInsights(
+                totalUsers: $totalUsers,
+                onboardingRate: $onboardingRate,
+                activationAvgHours: $activation['avg_hours'],
+                activationSampleSize: $activation['sample_size'],
+                churnRate: $churnRecovery['rate'],
+                churnTotal: $churnRecovery['total'],
+                weeklyActiveRate: $weeklyActiveRate
+            ),
+        ];
     }
 
     /**
