@@ -223,8 +223,6 @@ Route::middleware(['throttle:60,1', EnsureAdminOrAnalyticsToken::class])->prefix
 
 // Admin Routes (Protected by check logic in middleware)
 Route::middleware(['auth', EnsureUserIsAdmin::class])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('analytics', [AnalyticsController::class, 'index'])
-        ->name('analytics.index');
     Route::get('announcements/{announcement:slug}/preview', [AnnouncementController::class, 'preview'])
         ->name('announcements.preview');
     Route::post('announcements/{announcement}/email-deliveries/retry', [AnnouncementController::class, 'retryFailedEmailDeliveries'])

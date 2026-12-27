@@ -13,7 +13,7 @@ it('shows the admin shell and existing destinations to the configured admin', fu
     $this->actingAs($admin)->get('/admin')
         ->assertOk()
         ->assertSee('Welcome to Delight Admin')
-        ->assertSee(route('admin.analytics.index'))
+        ->assertSee(route('filament.admin.pages.analytics'))
         ->assertSee(AnnouncementResource::getUrl('index', panel: 'admin'))
         ->assertSee(route('dashboard'))
         ->assertSee('Back to Delight')
