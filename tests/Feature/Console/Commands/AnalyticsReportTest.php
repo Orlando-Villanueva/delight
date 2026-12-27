@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\AdminAnalyticsService;
 use App\Services\AdminGrowthService;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -107,4 +108,42 @@ it('returns a sanitized failure with a nonzero exit code', function () {
         'code' => 'analytics_report_unavailable', 'message' => 'Analytics report could not be generated.',
     ]]);
     Exceptions::assertReported(RuntimeException::class);
+});
+
+it('uses one cumulative signup series even when the preceding reader window changes concurrently', function () {
+    User::factory()->create(['created_at' => '2026-12-08 09:00:00']);
+    $removedBetweenReports = User::factory()->create(['created_at' => '2026-12-12 09:00:00']);
+    User::factory()->create(['created_at' => '2026-12-22 09:00:00']);
+    $growth = new AdminGrowthService;
+    $current = $growth->report(CarbonImmutable::parse('2026-12-23', 'America/Toronto'));
+    $removedBetweenReports->delete();
+    $previous = $growth->report(CarbonImmutable::parse('2026-12-16', 'America/Toronto'));
+    $this->mock(AdminGrowthService::class)->shouldReceive('report')->twice()
+        ->andReturn($current, $previous);
+
+    expect(Artisan::call('analytics:report', ['--history' => true]))->toBe(0);
+    $signups = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR)['signups'];
+
+    expect($signups)->toMatchArray([
+        'total_existing_accounts' => 3,
+        'current_seven_day_signups' => 1,
+        'previous_seven_day_signups' => 1,
+    ]);
+    expect($signups['daily_cumulative']['2026-12-16'])->toBe(2);
+    expect($signups['daily_cumulative']['2026-12-09'])->toBe(1);
+});
+
+it('preserves the sanitized JSON error if exception reporting also fails', function () {
+    $this->mock(AdminGrowthService::class)->shouldReceive('report')->once()
+        ->andThrow(new RuntimeException('private database detail'));
+    $this->mock(ExceptionHandler::class)->shouldReceive('report')->once()
+        ->andThrow(new RuntimeException('private logging path'));
+
+    expect(Artisan::call('analytics:report'))->toBe(1);
+    expect(json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR))->toBe([
+        'error' => [
+            'code' => 'analytics_report_unavailable',
+            'message' => 'Analytics report could not be generated.',
+        ],
+    ]);
 });

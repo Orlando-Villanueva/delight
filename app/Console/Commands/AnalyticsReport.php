@@ -25,6 +25,7 @@ class AnalyticsReport extends Command
             $today = $generatedAt->startOfDay();
             $current = $growth->report($today);
             $previous = $growth->report($today->subDays(7));
+            $priorSignupTotal = $this->signupTotalOn($current['series'], $today->subDays(7));
             $metrics = $analytics->calculateDashboardMetrics();
             $metrics['generated_at'] = $metrics['generated_at']->toIso8601String();
             $metrics['onboarding']['rate'] = $metrics['onboarding']['total'] > 0 ? $metrics['onboarding']['rate'] : null;
@@ -67,8 +68,8 @@ class AnalyticsReport extends Command
                 ],
                 'signups' => [
                     'total_existing_accounts' => $current['total'],
-                    'current_seven_day_signups' => $current['total'] - $previous['total'],
-                    'previous_seven_day_signups' => $previous['total'] - $this->signupTotalOn($previous['series'], $today->subDays(14)),
+                    'current_seven_day_signups' => $current['total'] - $priorSignupTotal,
+                    'previous_seven_day_signups' => $priorSignupTotal - $this->signupTotalOn($current['series'], $today->subDays(14)),
                     'definition' => 'Cumulative existing accounts with signup dates; deleted accounts are absent. Current window includes today. Prior periods are reconstructed from current data, not stored historical snapshots.',
                     ...($this->option('history') ? ['daily_cumulative' => (object) $current['series']] : []),
                 ],
@@ -89,7 +90,11 @@ class AnalyticsReport extends Command
 
             $this->line(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
         } catch (Throwable $exception) {
-            report($exception);
+            try {
+                report($exception);
+            } catch (Throwable) {
+                // A failure in diagnostic reporting must not break the JSON error contract.
+            }
             $this->line('{"error":{"code":"analytics_report_unavailable","message":"Analytics report could not be generated."}}');
 
             return self::FAILURE;

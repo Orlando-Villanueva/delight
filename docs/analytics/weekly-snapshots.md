@@ -115,10 +115,14 @@ php artisan analytics:report --no-interaction --no-ansi
 ```
 
 The output is one JSON document with schema version `delight_analytics_report_v1`.
-It is freshly calculated using the same aggregate services as the admin dashboard,
-without writing to the application database or the dashboard cache. It does not
-require a separate export token or user login, but the caller must already be
-authorized to run commands in the selected Laravel Cloud environment.
+It is freshly calculated using the same aggregate services as the admin dashboard.
+The report itself does not modify application data or the dashboard cache.
+Configured diagnostic instrumentation, such as Telescope when enabled, may
+record command and query entries separately. If strictly write-free execution
+is required, verify the target environment's `TELESCOPE_ENABLED` and other
+diagnostic settings first; the report does not change these settings.
+It does not require a separate export token or user login, but the caller must
+already be authorized to run commands in the selected Laravel Cloud environment.
 It does not expose user-level records or change the snapshot endpoint contract.
 
 - `weekly_readers`: two adjacent seven-calendar-date windows, new/returning/total
@@ -129,8 +133,8 @@ It does not expose user-level records or change the snapshot endpoint contract.
   Prior values are reconstructed from current reading dates, not historical
   snapshots; backdated and deleted readings can change them.
 - `signups`: existing accounts with signup dates, plus count changes in the
-  two adjacent windows. Add `--history` to include the full daily cumulative
-  signup series.
+  two adjacent windows, both derived from the same cumulative signup series. Add
+  `--history` to include the full daily cumulative signup series.
 - `dashboard_snapshot`: onboarding, activation, current stats, provisional churn
   recovery, and insights. Its legacy active-reader cutoff is not equivalent to
   the date-bounded growth metrics. Empty denominators produce null for rates, means, and experiment lift rather than a misleading zero.
