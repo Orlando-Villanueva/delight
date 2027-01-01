@@ -139,10 +139,11 @@ class AchievementService
             ->values()
             ->all();
 
-        $progress = $this->nearestLockedGoalsByCategory(
-            $this->getLockedAchievements($user, $user->achievements()->get()),
-            3
-        )
+        // Celebration goals should be actionable, not historical trophy progress.
+        $progress = $this->dashboardMilestones($user, $user->achievements()->get(), null)
+            ->filter(fn (array $milestone): bool => $milestone['current'] > 0 && $milestone['current'] < $milestone['target'])
+            ->unique('achievement_key')
+            ->take(3)
             ->map(fn (array $achievement): array => [
                 ...$this->localizedPayload($achievement),
                 'icon' => $achievement['icon'],
@@ -150,7 +151,12 @@ class AchievementService
                 'current' => $achievement['current'],
                 'target' => $achievement['target'],
                 'progress_percent' => $achievement['progress_percent'],
-                'unit' => str_starts_with($achievement['achievement_key'], 'bible_progress_') ? 'percent' : 'days',
+                'unit' => match (true) {
+                    str_starts_with($achievement['achievement_key'], 'bible_progress_') => 'percent',
+                    in_array($achievement['achievement_key'], ['book_completed', 'bible_completion'], true) => 'chapters',
+                    $achievement['achievement_key'] === 'testament_completed' => 'books',
+                    default => 'days',
+                },
             ])
             ->values()
             ->all();
@@ -492,22 +498,23 @@ class AchievementService
 
         return [
             'latest' => $latest,
-            'milestone' => $this->dashboardMilestone($user, $earned, $overallProgress),
+            'milestone' => $this->dashboardMilestones($user, $earned, $overallProgress)->first()
+                ?? $this->getLockedAchievements($user, $earned, $overallProgress)->first(),
         ];
     }
 
     /**
      * @param  Collection<int, UserAchievement>  $earned
      * @param  array<string, mixed>|null  $overallProgress
-     * @return array<string, mixed>|null
+     * @return Collection<int, array<string, mixed>>
      */
-    private function dashboardMilestone(User $user, Collection $earned, ?array $overallProgress): ?array
+    private function dashboardMilestones(User $user, Collection $earned, ?array $overallProgress): Collection
     {
         $readingDates = $this->readingDates($user);
         $readingDays = $readingDates->count();
 
         if ($readingDays === 0) {
-            return $this->dashboardPayload(
+            return collect([$this->dashboardPayload(
                 key: 'first_reading',
                 contextKey: 'first-reading',
                 displayName: 'First reading',
@@ -518,7 +525,7 @@ class AchievementService
                 target: 1,
                 priority: 0,
                 sortOrder: $this->definitions()['first_reading']['sort_order'] ?? 0
-            );
+            )]);
         }
 
         $earnedContexts = $this->earnedContextLookup($earned);
@@ -586,11 +593,6 @@ class AchievementService
                 sortOrder: 200
             )));
 
-        if ($candidates->isEmpty()) {
-            return $this->getLockedAchievements($user, $earned, $overallProgress)
-                ->first();
-        }
-
         return $candidates
             ->sort(function (array $a, array $b): int {
                 return [
@@ -607,7 +609,7 @@ class AchievementService
                     $b['display_name'],
                 ];
             })
-            ->first();
+            ->values();
     }
 
     /**

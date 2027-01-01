@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\ReadingLog;
 use App\Models\User;
+use App\Services\AchievementService;
+use App\Services\BibleReferenceService;
 use Carbon\CarbonImmutable;
 
 beforeEach(function () {
@@ -239,3 +242,67 @@ it('redirects legacy navigation into the Inertia reading page', function () {
     $this->get(route('logs.create'), ['HX-Request' => 'true'])
         ->assertOk()->assertHeader('HX-Redirect', route('logs.create'))->assertContent('');
 });
+
+it('recommends the closest repeat book completion after a veteran reader restarts their streak', function (string $locale, string $earned, string $nextBook, string $nextBible, string $yearStreak) {
+    $user = User::factory()->create(['reading_timezone' => 'America/Toronto', 'preferred_locale' => $locale]);
+    $rows = [];
+    foreach (range(0, 127) as $offset) {
+        $rows[] = [
+            'book_id' => 1, 'chapter' => 1, 'passage_text' => 'Genesis 1',
+            'date_read' => CarbonImmutable::parse('2026-04-01')->addDays($offset)->toDateString(),
+        ];
+    }
+
+    // One whole Bible pass, plus two passes of Joel and Titus with the third nearly done.
+    foreach (app(BibleReferenceService::class)->listBibleBooks() as $book) {
+        foreach (range(1, $book['chapters']) as $chapter) {
+            if ($book['id'] === 1 && $chapter === 1) {
+                continue;
+            }
+            $rows[] = [
+                'book_id' => $book['id'], 'chapter' => $chapter,
+                'passage_text' => $book['name'].' '.$chapter, 'date_read' => '2026-04-01',
+            ];
+        }
+    }
+
+    foreach ([29 => 'Joel', 56 => 'Titus'] as $bookId => $bookName) {
+        foreach (range(1, 3) as $chapter) {
+            $rows[] = [
+                'book_id' => $bookId, 'chapter' => $chapter,
+                'passage_text' => $bookName.' '.$chapter, 'date_read' => '2026-04-02',
+            ];
+            if ($chapter < 3) {
+                $rows[] = [
+                    'book_id' => $bookId, 'chapter' => $chapter,
+                    'passage_text' => $bookName.' '.$chapter, 'date_read' => '2026-04-03',
+                ];
+            }
+        }
+    }
+    foreach (array_chunk($rows, 100) as $chunk) {
+        ReadingLog::query()->insert(array_map(fn (array $row) => ['user_id' => $user->id, ...$row], $chunk));
+    }
+    $service = app(AchievementService::class);
+    $service->evaluateAndAward($user);
+
+    $response = $this->actingAs($user)->postJson(route('logs.store'), [
+        'book_id' => 56, 'start_chapter' => 3, 'date_read' => '2026-10-13',
+    ])->assertOk()
+        ->assertJsonPath('celebration.earned.0.display_name', $earned)
+        ->assertJsonPath('celebration.progress.0.display_name', $nextBook)
+        ->assertJsonPath('celebration.progress.0.current', 2)
+        ->assertJsonPath('celebration.progress.0.target', 3)
+        ->assertJsonPath('celebration.progress.0.unit', 'chapters');
+
+    $progress = collect($response->json('celebration.progress'));
+    expect($progress->pluck('display_name')->all())
+        ->toContain($nextBible)
+        ->not->toContain($yearStreak);
+
+    expect($service->getShelfData($user)['locked']->firstWhere('achievement_key', 'reading_streak_365'))
+        ->toMatchArray(['current' => 128, 'target' => 365]);
+})->with([
+    'English' => ['en', 'Completed Titus for the 3rd time', 'Complete Joel again', 'Complete the Bible again', '365-day reading streak'],
+    'French' => ['fr', 'Livre terminé pour la 3e fois : Tite', 'Terminer Joël à nouveau', 'Terminer la Bible à nouveau', '365 jours de lecture consécutifs'],
+]);
