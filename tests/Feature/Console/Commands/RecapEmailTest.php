@@ -330,6 +330,11 @@ it('resumes the same authorized window in a second batch without resubmitting th
 
 function announcementEmailScheduledEvent(): Event
 {
+    // A new scheduler invocation builds a fresh task list.
+    app()->forgetInstance(Schedule::class);
+    Illuminate\Support\Facades\Schedule::clearResolvedInstance(Schedule::class);
+    require base_path('routes/console.php');
+
     return collect(app(Schedule::class)->events())
         ->sole(fn (Event $event) => str_contains($event->command ?? '', 'announcements:send-published-emails'));
 }
@@ -430,10 +435,6 @@ it('removes the recap from the schedule at the cutoff even if reconciliation nev
 
     $this->travelTo(CarbonImmutable::parse('2026-12-28 10:00', 'America/Toronto'));
     expect(app(RecapEmailSchedule::class)->dueCampaign())->toBeNull();
-    // A new scheduler invocation builds a fresh task list.
-    app()->forgetInstance(Schedule::class);
-    Illuminate\Support\Facades\Schedule::clearResolvedInstance(Schedule::class);
-    require base_path('routes/console.php');
     announcementEmailScheduledEvent()->finish(app(), 0);
     $this->artisan('recap:email-2026', ['action' => 'scheduled'])
         ->expectsOutputToContain('nothing_due')->assertSuccessful();

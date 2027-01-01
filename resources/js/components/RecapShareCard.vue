@@ -18,7 +18,13 @@
                 <p class="through">{{ recapStreakDates(recap.streak, locale) }}</p>
             </div>
         </dl>
-        <RecapRankedBooks v-if="recap.books.length" class="books" :books="recap.books" :locale="locale" :heading="copy.books" chapters="ch." compact />
+        <div class="summary">
+            <RecapRankedBooks v-if="recap.books.length" :class="{ 'long-books': recap.books.some(book => book.name.length > 14) }" :books="recap.books" :locale="locale" :heading="copy.books" chapters="ch." compact />
+            <dl>
+                <dt>{{ copy.bibleCompletion }}</dt>
+                <dd :class="{ wide: recap.bibleCompletion >= 1000 }">{{ copy.percent(recap.bibleCompletion) }}</dd>
+            </dl>
+        </div>
         <footer><img :src="logoUrl" width="56" height="56" alt="" /><strong>Delight</strong><span>mydelight.app</span></footer>
     </article>
 </template>
@@ -81,7 +87,12 @@ header .through { margin-top: 12px; }
 dt { color: var(--recap-muted); font-size: 36px; }
 dd { margin: 6px 0 0; font-size: 65px; font-weight: 670; line-height: 1; letter-spacing: -.045em; }
 .totals .through { margin-top: 10px; font-size: 30px; }
-.books { margin-block: 36px 30px; }
+.summary { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: center; gap: 24px; margin-block: 36px 30px; }
+.long-books { --book-size: 38px; --book-count-size: 34px; --books-column-gap: 18px; }
+.summary dl { grid-column: 2; text-align: center; }
+.summary dt { font-size: 32px; }
+.summary dd { color: var(--color-primary-300); font-size: 72px; white-space: nowrap; }
+.summary dd.wide { font-size: 54px; }
 footer { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-top: 23px; border-top: 1px solid var(--rule); font-size: 36px; }
 footer span { margin-inline-start: auto; color: var(--recap-muted); font-size: 32px; }
 </style>

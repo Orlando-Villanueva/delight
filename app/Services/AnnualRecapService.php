@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\View;
 
 class AnnualRecapService
@@ -24,17 +25,44 @@ class AnnualRecapService
      */
     public function getRecap(User $user, int $year): array
     {
-        $accountNow = $year === self::VUE_RECAP_YEAR ? $this->recapNow($user) : $this->readingCalendar->nowFor($user);
+        if ($year === self::VUE_RECAP_YEAR) {
+            return $this->getVueRecap($user)['stats'];
+        }
 
+        return $this->recapForDate($user, $year, $this->readingCalendar->nowFor($user));
+    }
+
+    /**
+     * A first visit has no snapshot row to lock. Read the account calendar under
+     * the same lock as invalidation so a concurrent timezone change cannot freeze a preview.
+     *
+     * @return array{account: User, now: CarbonInterface, stats: array}
+     */
+    public function getVueRecap(User $user, bool $markSeen = false): array
+    {
+        return DB::transaction(function () use ($user, $markSeen): array {
+            $account = User::query()->lockForUpdate()->findOrFail($user->id);
+            $now = $this->recapNow($account);
+            $stats = $this->recapForDate($account, self::VUE_RECAP_YEAR, $now);
+
+            if ($markSeen && $stats !== [] && $now->year > self::VUE_RECAP_YEAR
+                && ! $this->usesTestDate() && ! $account->recap_2026_final_seen) {
+                $user->forceFill(['recap_2026_final_seen' => true])->saveQuietly();
+            }
+
+            return ['account' => $account, 'now' => $now, 'stats' => $stats];
+        }, 3);
+    }
+
+    private function recapForDate(User $user, int $year, CarbonInterface $accountNow): array
+    {
         if ($year === self::VUE_RECAP_YEAR && $this->usesTestDate()) {
             return $this->normalizeRecap($this->calculateRecap($user, $year, $accountNow));
         }
 
-        if ($year >= $accountNow->year) {
-            return $this->getLiveRecap($user, $year, $accountNow);
-        }
-
-        return $this->getArchivedRecap($user, $year, $accountNow);
+        return $year >= $accountNow->year
+            ? $this->getLiveRecap($user, $year, $accountNow)
+            : $this->getArchivedRecap($user, $year, $accountNow);
     }
 
     private function getArchivedRecap(User $user, int $year, CarbonInterface $accountNow): array
@@ -44,17 +72,29 @@ class AnnualRecapService
             ->where('year', $year)
             ->first();
 
-        if ($existingRecap && ($year !== self::VUE_RECAP_YEAR || isset($existingRecap->snapshot['highlight']))) {
-            return $this->normalizeRecap($existingRecap->snapshot ?? []);
+        if ($existingRecap) {
+            $snapshot = $existingRecap->snapshot ?? [];
+            if ($year === self::VUE_RECAP_YEAR && $snapshot !== [] && ! isset($snapshot['bible_completion'])) {
+                $logs = $user->readingLogs()->inRecapYear($year)->get(['book_id', 'chapter']);
+                $snapshot['bible_completion'] = $this->bibleCompletion($user, $logs);
+                AnnualRecap::query()->whereKey($existingRecap->id)
+                    ->update(['snapshot->bible_completion' => $snapshot['bible_completion']]);
+            }
+
+            return $this->normalizeRecap($snapshot);
         }
 
         $recap = $this->calculateRecap($user, $year, $accountNow);
 
         if (! empty($recap)) {
-            AnnualRecap::query()->updateOrCreate(
+            $created = AnnualRecap::query()->updateOrCreate(
                 ['user_id' => $user->id, 'year' => $year],
                 ['snapshot' => $recap, 'generated_at' => now()],
             );
+
+            if ($year === self::VUE_RECAP_YEAR) {
+                return $this->normalizeRecap($created->snapshot);
+            }
         }
 
         return $this->normalizeRecap($recap);
@@ -71,20 +111,28 @@ class AnnualRecapService
         }
 
         foreach (array_unique($years) as $year) {
-            Cache::forget(self::cacheKeyFor($user, $year));
-
-            AnnualRecap::query()
-                ->where('user_id', $user->id)
-                ->where('year', $year)
-                ->delete();
+            if ($year === self::VUE_RECAP_YEAR) {
+                DB::transaction(function () use ($user, $year): void {
+                    User::query()->whereKey($user->id)->lockForUpdate()->first(['id']);
+                    $this->forgetRecap($user, $year);
+                }, 3);
+            } else {
+                $this->forgetRecap($user, $year);
+            }
         }
+    }
+
+    private function forgetRecap(User $user, int $year): void
+    {
+        Cache::forget(self::cacheKeyFor($user, $year));
+        $user->annualRecaps()->where('year', $year)->delete();
     }
 
     public static function cacheKeyFor(User $user, int $year): string
     {
         $key = "user_annual_recap_{$user->id}_{$year}";
 
-        return $year === self::VUE_RECAP_YEAR ? "{$key}_dated" : $key;
+        return $year === self::VUE_RECAP_YEAR ? "{$key}_dated_coverage" : $key;
     }
 
     public function recapNow(User $user): CarbonInterface
@@ -212,6 +260,7 @@ class AnnualRecapService
         ];
 
         if ($year === self::VUE_RECAP_YEAR) {
+            $recap['bible_completion'] = $this->bibleCompletion($user, $logs);
             $recap['books_read_count'] = $logs
                 ->filter(fn ($log): bool => $this->bibleService->validateChapterNumber(
                     (int) $log->book_id,
@@ -224,6 +273,30 @@ class AnnualRecapService
         }
 
         return $recap;
+    }
+
+    /**
+     * Each dated log is unique per account, book, chapter and reading day.
+     * Include unread chapters so repeats only advance the next unfinished pass.
+     */
+    private function bibleCompletion(User $user, Collection $logs): float
+    {
+        $counts = [];
+        foreach ($this->bibleService->listBibleBooks(includeDeuterocanonical: $user->includesDeuterocanonicalBooks()) as $book) {
+            $counts[$book['id']] = array_fill(1, $book['chapters'], 0);
+        }
+
+        foreach ($logs as $log) {
+            if (isset($counts[$log->book_id][$log->chapter])) {
+                $counts[$log->book_id][$log->chapter]++;
+            }
+        }
+
+        $chapters = array_merge(...array_values($counts));
+        $passes = min($chapters);
+        $next = count(array_filter($chapters, fn (int $count): bool => $count > $passes));
+
+        return 100 * $passes + min(99.9, round(100 * $next / count($chapters), 1));
     }
 
     /**

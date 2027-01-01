@@ -36,3 +36,23 @@ are counted separately and can include link previews. These are event totals.
 An unobserved event is absent from the returned map.
 
 The recap launches event capture independently of the Admin Analytics report.
+
+## Bible completion for 2027 (DEL-407)
+
+Reuse the 2026 page, share card and `AnnualRecapService::bibleCompletion` from DEL-408.
+Pass only the account’s 2027 dated logs through the local cutoff. Start every chapter
+at zero, including extended Esther and Daniel when the larger canon is enabled.
+The reading log has a unique key per account, book, chapter and date. A reread on
+another day counts again. Exclude undated external totals and all earlier years,
+even when a book completion uses earlier activity.
+
+Each full pass adds 100%. For the next pass, add the percentage of chapters read
+more often than the least-read chapter. Round that fraction to one decimal place
+and cap it at 99.9%. Verify that skipping Jonah cannot be offset by rereads, and
+that a full pass plus 40% displays as 140%.
+
+Keep 2026 routing and on-visit enrichment available when changing the discovery
+year. Existing snapshots retain their generation time and every saved field.
+Only a missing `bible_completion` is filled, with visits and invalidation serialized
+on the same account. Check the 2025 archive, 2026 saved results, fresh 2027
+previews, January 2028 share/save unlock and year-specific events separately.

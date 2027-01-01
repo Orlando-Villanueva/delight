@@ -6,11 +6,18 @@ use App\Models\BookProgress;
 use App\Models\ReadingLog;
 use App\Models\User;
 use App\Services\AnnualRecapService;
+use App\Services\BibleReferenceService;
 use App\Services\BookProgressService;
 use App\Services\ReadingLogService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
+const RECAP_TEST_YEAR_START = '2026-01-01';
+const RECAP_TEST_YEAR_END = '2026-12-31';
+const RECAP_TEST_NEXT_YEAR_START = '2027-01-01';
+const RECAP_TEST_ARCHIVE_DATE = '2027-01-02';
+const RECAP_TEST_TORONTO = 'America/Toronto';
 const RECAP_TEST_ACCOUNT_START = '2025-01-01';
 const RECAP_TEST_LIVE_TIME = '2026-12-10 12:00:00';
 const RECAP_TEST_PRIOR_READING_DAY = '2025-12-01';
@@ -119,6 +126,7 @@ it('caches current year recaps', function () {
 });
 
 it('includes deuterocanonical top books for opted-in users', function () {
+    $this->travelTo(Carbon::parse(RECAP_TEST_LIVE_TIME, 'UTC'));
     $user = User::factory()->create([
         'deuterocanonical_books_enabled_at' => now(),
     ]);
@@ -137,6 +145,7 @@ it('includes deuterocanonical top books for opted-in users', function () {
 });
 
 it('excludes deuterocanonical top books for opted-out users without dropping history counts', function () {
+    $this->travelTo(Carbon::parse(RECAP_TEST_LIVE_TIME, 'UTC'));
     $user = User::factory()->create();
     $year = now()->year;
 
@@ -341,7 +350,7 @@ it('selects a 2026 recap highlight from logged activity', function (array $logs,
         array_map(fn (int $offset): array => [
             'book_id' => $offset < 23 ? 31 : 1,
             'chapter' => 1,
-            'date_read' => Carbon::parse('2026-01-01')->addDays($offset)->toDateString(),
+            'date_read' => Carbon::parse(RECAP_TEST_YEAR_START)->addDays($offset)->toDateString(),
         ], range(0, 249)),
         ['type' => 'streak', 'count' => 250],
     ],
@@ -349,7 +358,7 @@ it('selects a 2026 recap highlight from logged activity', function (array $logs,
         array_map(fn (int $offset): array => [
             'book_id' => $offset < 23 ? 31 : 1,
             'chapter' => 1,
-            'date_read' => Carbon::parse('2026-01-01')->addDays($offset)->toDateString(),
+            'date_read' => Carbon::parse(RECAP_TEST_YEAR_START)->addDays($offset)->toDateString(),
         ], range(0, 29)),
         ['type' => 'book_completions', 'count' => 23],
     ],
@@ -395,7 +404,7 @@ it('opens the bilingual Vue recap with an account-local cutoff and leaves the 20
     $this->travelTo(Carbon::parse('2026-12-22 02:30:00', 'UTC'));
     $user = User::factory()->create([
         'created_at' => RECAP_TEST_ACCOUNT_START,
-        'reading_timezone' => 'America/Toronto',
+        'reading_timezone' => RECAP_TEST_TORONTO,
         'preferred_locale' => 'fr',
     ]);
     ReadingLog::factory()->for($user)->createMany([
@@ -410,6 +419,7 @@ it('opens the bilingual Vue recap with an account-local cutoff and leaves the 20
             ->where('through', RECAP_TEST_PREVIEW_DATE)
             ->where('isFinal', false)
             ->where('recap.days', 2)
+            ->where('recap.bibleCompletion', 0.2)
             ->where('recap.books.0.name', 'Psaumes')
             ->where('recap.streak.start', '2026-12-20')
             ->where('recap.streak.end', RECAP_TEST_PREVIEW_DATE)
@@ -421,19 +431,19 @@ it('opens the bilingual Vue recap with an account-local cutoff and leaves the 20
 it('advertises the previous year in early January only to readers with activity that year', function () {
     $this->travelTo(Carbon::parse('2027-01-07 12:00:00', 'UTC'));
     $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'UTC']);
-    ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 1, 'date_read' => '2027-01-01']);
+    ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 1, 'date_read' => RECAP_TEST_NEXT_YEAR_START]);
 
     $this->actingAs($user)->get(route('dashboard'))
         ->assertInertia(fn ($page) => $page->where('recap.show', false));
 
-    ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 2, 'date_read' => '2026-12-31']);
+    ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 2, 'date_read' => RECAP_TEST_YEAR_END]);
 
     $this->get(route('dashboard'))->assertInertia(fn ($page) => $page
         ->where('recap.show', true)
         ->where('recap.year', 2026)
         ->where('recap.isFinal', true));
     $this->get(route('recap.show', 2026))->assertInertia(fn ($page) => $page
-        ->where('through', '2026-12-31')
+        ->where('through', RECAP_TEST_YEAR_END)
         ->where('isFinal', true)
         ->where('recap.days', 1));
 
@@ -478,7 +488,7 @@ it('rejects a noncanonical recap year after the preview opens', function () {
 });
 
 it('opens the preview at account-local midnight and hides the invitation only after the finished recap is opened', function () {
-    $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'America/Toronto']);
+    $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => RECAP_TEST_TORONTO]);
     ReadingLog::factory()->for($user)->createMany([
         ['book_id' => 19, 'chapter' => 1, 'date_read' => RECAP_TEST_PRIOR_READING_DAY],
         ['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-01'],
@@ -525,7 +535,7 @@ it('keeps the 2025 archive discoverable from an empty 2026 recap', function () {
 
 it('limits the recap test clock to local and staging and avoids persisting simulated final visits', function () {
     $this->travelTo(Carbon::parse(RECAP_TEST_LIVE_TIME, 'UTC'));
-    config(['app.recap_test_date' => '2027-01-01']);
+    config(['app.recap_test_date' => RECAP_TEST_NEXT_YEAR_START]);
     $user = User::factory()->create(['created_at' => RECAP_TEST_ACCOUNT_START, 'reading_timezone' => 'UTC']);
     ReadingLog::factory()->for($user)->create(['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-01']);
 
@@ -536,4 +546,113 @@ it('limits the recap test clock to local and staging and avoids persisting simul
 
     $this->assertDatabaseMissing('annual_recaps', ['user_id' => $user->id, 'year' => 2026]);
     $this->assertDatabaseHas('users', ['id' => $user->id, 'recap_2026_final_seen' => false]);
+});
+
+it('freezes annual coverage across complete passes and the next distinct chapters', function (int $passes, int $extra, float $expected) {
+    $this->travelTo(Carbon::parse('2027-01-01 05:00:00', 'UTC'));
+    $user = User::factory()->create(['reading_timezone' => RECAP_TEST_TORONTO]);
+    $rows = [];
+    foreach (app(BibleReferenceService::class)->listBibleBooks() as $book) {
+        foreach (range(1, $book['chapters']) as $chapter) {
+            $reading = ['user_id' => $user->id, 'book_id' => $book['id'], 'chapter' => $chapter, 'passage_text' => $book['name']];
+            $dates = array_slice([RECAP_TEST_YEAR_START, RECAP_TEST_YEAR_END], 0, $passes);
+            if ($extra-- > 0) {
+                $dates[] = '2026-06-01';
+            }
+            foreach ($dates as $date) {
+                $rows[] = $reading + ['date_read' => $date];
+            }
+        }
+    }
+    foreach (array_chunk($rows, 150) as $chunk) {
+        ReadingLog::query()->insert($chunk);
+    }
+
+    $stats = app(AnnualRecapService::class)->getRecap($user, 2026);
+
+    expect((float) $stats['bible_completion'])->toBe($expected)
+        ->and((float) $user->annualRecaps()->sole()->snapshot['bible_completion'])->toBe($expected);
+})->with([
+    'one chapter short' => [0, 1188, 99.9],
+    'one pass and forty percent' => [1, 476, 140.0],
+    'two passes' => [2, 0, 200.0],
+    'one short of three passes' => [2, 1188, 299.9],
+]);
+
+it('adds only coverage to a frozen recap and keeps it stable on later visits', function () {
+    $this->travelTo(Carbon::parse(RECAP_TEST_ARCHIVE_DATE, 'UTC'));
+    $user = User::factory()->create(['reading_timezone' => 'UTC']);
+    ReadingLog::factory()->for($user)->createMany([
+        ['book_id' => 32, 'chapter' => 1, 'date_read' => RECAP_TEST_YEAR_START],
+        ['book_id' => 32, 'chapter' => 1, 'date_read' => RECAP_TEST_YEAR_END],
+        ['book_id' => 32, 'chapter' => 2, 'date_read' => '2025-12-31'],
+        ['book_id' => 32, 'chapter' => 3, 'date_read' => RECAP_TEST_NEXT_YEAR_START],
+        ['book_id' => 32, 'chapter' => 5, 'date_read' => RECAP_TEST_YEAR_START],
+        ['book_id' => 67, 'chapter' => 1, 'date_read' => RECAP_TEST_YEAR_START],
+    ]);
+    DB::table('external_readings')->insert(['user_id' => $user->id, 'coverage' => '{"32:1":{"total":2,"chapters":[]}}']);
+    $frozen = [
+        'year' => 2026, 'active_days_count' => 42, 'total_chapters_read' => 78,
+        'books_completed_count' => 5, 'heatmap_data' => ['2026-05-01' => 6],
+        'top_books' => [['id' => 19, 'count' => 25]], 'extra' => ['nested' => null],
+    ];
+    $row = $user->annualRecaps()->create(['year' => 2026, 'snapshot' => $frozen, 'generated_at' => now()->subDay()]);
+    $generated = $row->getRawOriginal('generated_at');
+
+    $this->actingAs($user)->get(route('recap.show', 2026))->assertInertia(fn ($page) => $page
+        ->where('recap.bibleCompletion', 0.1)->where('recap.days', 42)->where('recap.books.0.chapters', 25));
+
+    ReadingLog::query()->where('user_id', $user->id)->delete();
+    expect(app(AnnualRecapService::class)->getRecap($user, 2026)['bible_completion'])->toBe(0.1)
+        ->and($row->refresh()->snapshot)->toBe($frozen + ['bible_completion' => 0.1])
+        ->and($row->getRawOriginal('generated_at'))->toBe($generated);
+});
+
+it('counts extended chapters and additional books only in the expanded canon', function () {
+    $this->travelTo(Carbon::parse(RECAP_TEST_ARCHIVE_DATE, 'UTC'));
+    $user = User::factory()->create(['deuterocanonical_books_enabled_at' => now()]);
+    foreach ([[17, 11], [27, 13], [67, 1], [73, 15], [73, 16]] as [$book, $chapter]) {
+        ReadingLog::factory()->for($user)->create(['book_id' => $book, 'chapter' => $chapter, 'date_read' => RECAP_TEST_YEAR_END]);
+    }
+
+    expect(app(AnnualRecapService::class)->getRecap($user, 2026)['bible_completion'])->toBe(0.3);
+});
+
+it('keeps zero coverage frozen until explicit invalidation and leaves the archive untouched', function () {
+    $this->travelTo(Carbon::parse(RECAP_TEST_ARCHIVE_DATE, 'UTC'));
+    $user = User::factory()->create(['reading_timezone' => 'UTC']);
+    ReadingLog::factory()->for($user)->create(['book_id' => 32, 'chapter' => 1, 'date_read' => RECAP_TEST_YEAR_END]);
+    $archive = $user->annualRecaps()->create(['year' => 2025, 'snapshot' => ['year' => 2025], 'generated_at' => now()->subYear()]);
+    $old = $user->annualRecaps()->create(['year' => 2026, 'snapshot' => ['bible_completion' => 0], 'generated_at' => now()->subDay()]);
+    $service = app(AnnualRecapService::class);
+
+    expect($service->getRecap($user, 2026)['bible_completion'])->toBe(0);
+    $service->invalidateForYears($user, 2026);
+
+    expect($old->fresh())->toBeNull()
+        ->and($service->getRecap($user, 2026)['bible_completion'])->toBe(0.1)
+        ->and($service->getRecap($user, 2025))->not->toHaveKey('bible_completion')
+        ->and($archive->refresh()->snapshot)->toBe(['year' => 2025]);
+});
+
+it('uses the saved timezone when a settings change overtakes a recap request at New Year', function () {
+    $this->travelTo(Carbon::parse('2026-12-31 10:30:00', 'UTC'));
+    $user = User::factory()->create(['reading_timezone' => 'Pacific/Kiritimati']);
+    ReadingLog::factory()->for($user)->createMany([
+        ['book_id' => 19, 'chapter' => 1, 'date_read' => '2026-12-30'],
+        ['book_id' => 19, 'chapter' => 2, 'date_read' => RECAP_TEST_YEAR_END],
+    ]);
+    $this->actingAs($user);
+    $updated = $user->fresh();
+    $updated->forceFill(['reading_timezone' => 'Pacific/Pago_Pago'])->save();
+    app(AnnualRecapService::class)->invalidateForYears($updated, 2026);
+
+    $this->get(route('recap.show', 2026))->assertInertia(fn ($page) => $page
+        ->where('isFinal', false)
+        ->where('through', '2026-12-30')
+        ->where('recap.chapters', 1)
+        ->where('recap.bibleCompletion', 0.1));
+
+    expect($user->annualRecaps()->exists())->toBeFalse()
+        ->and((bool) $user->fresh()->recap_2026_final_seen)->toBeFalse();
 });

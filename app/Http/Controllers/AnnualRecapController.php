@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\AnnualRecapService;
 use App\Services\BibleReferenceService;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -40,15 +41,13 @@ class AnnualRecapController extends Controller
             return redirect()->route('recap.show', ['year' => $latestYear]);
         }
 
-        $stats = $this->recapService->getRecap($request->user(), $year);
         if ($year === AnnualRecapService::VUE_RECAP_YEAR) {
-            if ($stats !== [] && $now->year > $year && ! $this->recapService->usesTestDate() && ! $user->recap_2026_final_seen) {
-                $user->forceFill(['recap_2026_final_seen' => true])->saveQuietly();
-            }
+            $recap = $this->recapService->getVueRecap($user, markSeen: true);
 
-            return $this->vueRecap($user, $year, $stats);
+            return $this->vueRecap($recap['account'], $year, $recap['stats'], $recap['now']);
         }
 
+        $stats = $this->recapService->getRecap($user, $year);
         $view = "annual-recap.{$year}.show";
 
         // If no stats found (e.g. new user), show a "Not enough data" view or handle in the blade
@@ -76,9 +75,8 @@ class AnnualRecapController extends Controller
         return response()->noContent();
     }
 
-    private function vueRecap(User $user, int $year, array $stats): InertiaResponse
+    private function vueRecap(User $user, int $year, array $stats, CarbonInterface $today): InertiaResponse
     {
-        $today = $this->recapService->recapNow($user);
         $lastDay = Carbon::create($year, 12, 31, 0, 0, 0, $today->getTimezone());
         $through = $today->lt($lastDay) ? $today : $lastDay;
         $streak = $stats['yearly_streak'] ?? null;
@@ -91,6 +89,7 @@ class AnnualRecapController extends Controller
             'recap' => $stats === [] ? null : [
                 'days' => (int) $stats['active_days_count'],
                 'chapters' => (int) $stats['total_chapters_read'],
+                'bibleCompletion' => (float) $stats['bible_completion'],
                 'completions' => (int) $stats['books_completed_count'],
                 'streak' => [
                     'days' => (int) ($streak['count'] ?? 0),
