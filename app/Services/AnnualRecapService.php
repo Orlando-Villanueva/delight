@@ -25,26 +25,44 @@ class AnnualRecapService
      */
     public function getRecap(User $user, int $year): array
     {
-        $accountNow = $year === self::VUE_RECAP_YEAR ? $this->recapNow($user) : $this->readingCalendar->nowFor($user);
+        if ($year === self::VUE_RECAP_YEAR) {
+            return $this->getVueRecap($user)['stats'];
+        }
 
+        return $this->recapForDate($user, $year, $this->readingCalendar->nowFor($user));
+    }
+
+    /**
+     * A first visit has no snapshot row to lock. Read the account calendar under
+     * the same lock as invalidation so a concurrent timezone change cannot freeze a preview.
+     *
+     * @return array{account: User, now: CarbonInterface, stats: array}
+     */
+    public function getVueRecap(User $user, bool $markSeen = false): array
+    {
+        return DB::transaction(function () use ($user, $markSeen): array {
+            $account = User::query()->lockForUpdate()->findOrFail($user->id);
+            $now = $this->recapNow($account);
+            $stats = $this->recapForDate($account, self::VUE_RECAP_YEAR, $now);
+
+            if ($markSeen && $stats !== [] && $now->year > self::VUE_RECAP_YEAR
+                && ! $this->usesTestDate() && ! $account->recap_2026_final_seen) {
+                $user->forceFill(['recap_2026_final_seen' => true])->saveQuietly();
+            }
+
+            return ['account' => $account, 'now' => $now, 'stats' => $stats];
+        }, 3);
+    }
+
+    private function recapForDate(User $user, int $year, CarbonInterface $accountNow): array
+    {
         if ($year === self::VUE_RECAP_YEAR && $this->usesTestDate()) {
             return $this->normalizeRecap($this->calculateRecap($user, $year, $accountNow));
         }
 
-        if ($year >= $accountNow->year) {
-            return $this->getLiveRecap($user, $year, $accountNow);
-        }
-
-        if ($year === self::VUE_RECAP_YEAR) {
-            // A first visit has no snapshot row to lock. Coordinate with invalidation on the account.
-            return DB::transaction(function () use ($user, $year, $accountNow): array {
-                $account = User::query()->lockForUpdate()->findOrFail($user->id);
-
-                return $this->getArchivedRecap($account, $year, $accountNow);
-            }, 3);
-        }
-
-        return $this->getArchivedRecap($user, $year, $accountNow);
+        return $year >= $accountNow->year
+            ? $this->getLiveRecap($user, $year, $accountNow)
+            : $this->getArchivedRecap($user, $year, $accountNow);
     }
 
     private function getArchivedRecap(User $user, int $year, CarbonInterface $accountNow): array
@@ -93,18 +111,21 @@ class AnnualRecapService
         }
 
         foreach (array_unique($years) as $year) {
-            Cache::forget(self::cacheKeyFor($user, $year));
-
-            $recap = AnnualRecap::query()->where('user_id', $user->id)->where('year', $year);
-            if ($year === self::VUE_RECAP_YEAR && $this->readingCalendar->nowFor($user)->year > $year) {
-                DB::transaction(function () use ($user, $recap): void {
+            if ($year === self::VUE_RECAP_YEAR) {
+                DB::transaction(function () use ($user, $year): void {
                     User::query()->whereKey($user->id)->lockForUpdate()->first(['id']);
-                    $recap->delete();
+                    $this->forgetRecap($user, $year);
                 }, 3);
             } else {
-                $recap->delete();
+                $this->forgetRecap($user, $year);
             }
         }
+    }
+
+    private function forgetRecap(User $user, int $year): void
+    {
+        Cache::forget(self::cacheKeyFor($user, $year));
+        $user->annualRecaps()->where('year', $year)->delete();
     }
 
     public static function cacheKeyFor(User $user, int $year): string
