@@ -33,7 +33,7 @@ export type CelebrationProgress = {
     current: number;
     target: number;
     progress_percent: number;
-    unit: 'percent' | 'days';
+    unit: 'percent' | 'days' | 'chapters' | 'books';
 };
 
 export type ReadingCelebration = {
