@@ -2,6 +2,7 @@ export interface RecapData {
     days: number;
     chapters: number;
     completions: number;
+    bibleCompletion: number;
     streak: { days: number; start: string | null; end: string | null };
     books: { id: number; name: string; chapters: number }[];
     activity: Record<string, number>;
@@ -17,6 +18,8 @@ export function recapCopy(fr: boolean) {
         chapters: pick('Chapters logged', 'Chapitres'),
         completions: pick('Book completions', 'Livres terminés'),
         streak: pick('Longest streak', 'Meilleure série'),
+        bibleCompletion: pick('Bible completion', 'Part de la Bible lue'),
+        percent: (value: number) => (value / 100).toLocaleString(fr ? 'fr-CA' : 'en', { style: 'percent', maximumFractionDigits: 1 }),
         books: pick('Top books', 'Livres les plus lus'),
         activity: pick('Daily activity', 'Activité quotidienne'),
         calendarDetails: pick('See reading days by month', 'Voir les jours de lecture par mois'),

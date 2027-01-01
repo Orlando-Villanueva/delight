@@ -49,7 +49,13 @@
                 </div>
             </dl>
 
-            <RecapRankedBooks v-if="recap.books.length" class="max-w-[30rem]" compact :books="recap.books" :heading="copy.books" :locale="locale" chapters="ch." />
+            <div class="flex flex-wrap items-center justify-between gap-6">
+                <RecapRankedBooks v-if="recap.books.length" class="max-w-[30rem]" compact :books="recap.books" :heading="copy.books" :locale="locale" chapters="ch." />
+                <dl class="sm:text-center">
+                    <dt class="text-sm text-[var(--recap-muted)]">{{ copy.bibleCompletion }}</dt>
+                    <dd class="mt-1 text-4xl font-semibold tracking-tight text-[var(--recap-accent)]">{{ copy.percent(recap.bibleCompletion) }}</dd>
+                </dl>
+            </div>
 
             <RecapShareDialog v-if="isFinal && showShare" :year="year" :through="through" :is-final="isFinal" :recap="recap"
                 :calendar="calendar" :locale="locale" :logo-url="logoUrl" :share-url="shareUrl"

@@ -91,6 +91,7 @@ class AnnualRecapController extends Controller
             'recap' => $stats === [] ? null : [
                 'days' => (int) $stats['active_days_count'],
                 'chapters' => (int) $stats['total_chapters_read'],
+                'bibleCompletion' => (float) $stats['bible_completion'],
                 'completions' => (int) $stats['books_completed_count'],
                 'streak' => [
                     'days' => (int) ($streak['count'] ?? 0),
