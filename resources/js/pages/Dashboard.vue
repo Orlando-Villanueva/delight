@@ -2,15 +2,13 @@
     <Head><title>{{ copy.homeTitle }}</title></Head>
     <div :class="home.first ? 'max-w-3xl' : 'max-w-6xl'" class="mx-auto w-full space-y-5 text-gray-900 dark:text-white">
         <header class="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ home.starter ? copy.welcome : home.returning ? copy.welcomeBack : copy.homeTitle }}</h1>
+            <h1 id="home-title" tabindex="-1" class="text-2xl font-bold tracking-tight sm:text-3xl">{{ home.starter ? copy.welcome : home.returning ? copy.welcomeBack : copy.homeTitle }}</h1>
             <time v-if="!home.starter" :datetime="home.date" class="text-sm text-gray-600 dark:text-gray-300">{{ today }}</time>
         </header>
-        <p v-if="refreshing" role="status" class="text-sm text-gray-600 dark:text-gray-300">{{ copy.updatingOverview }}</p>
         <div v-if="refreshError" role="alert" class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-red-200 bg-white px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-gray-800 dark:text-red-300"><p>{{ refreshError }}</p><button type="button" class="min-h-11 rounded-lg font-medium underline underline-offset-4 focus-visible:outline-2" @click="refresh">{{ copy.retry }}</button><a :href="page.props.reader.urls.dashboard" class="inline-flex min-h-11 items-center rounded-lg underline focus-visible:outline-2">{{ copy.refreshPage }}</a></div>
-        <p class="sr-only" role="status">{{ announcement }}</p>
-        <div class="grid items-start gap-5" :class="home.first ? 'grid-cols-1' : 'xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]'">
+        <p class="sr-only" role="status">{{ saving ? copy.saving : refreshing ? copy.updatingOverview : announcement }}</p>
+        <div class="grid items-start gap-5" :aria-busy="saving || refreshing" :class="home.first ? 'grid-cols-1' : 'xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]'">
             <div class="min-w-0 space-y-4">
-                <p v-if="notice" role="status" class="rounded-lg bg-emerald-50 px-4 py-3 font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{{ notice }}</p>
                 <HomeReadingCards :home="home" :busy="busy" :kept="kept" :log-url="urls.log" :plans-url="onboarding.plansUrl" @save="save" />
                 <Link v-if="home.plan || home.suggestions.length" :href="urls.log" :class="[linkClass,'w-full justify-center']">{{ copy.otherReading }}</Link>
                 <DashboardOnboarding v-if="home.first" :has-plan="!!home.plan" :onboarding="{ ...onboarding, canRemind: onboarding.show && onboarding.canRemind }" :past-reading-url="urls.externalReading" :has-past-reading="bookProgress.external_chapters > 0" :dashboard-url="urls.dashboard" :csrf-token="page.props.reader.csrfToken" @reminded="reminded" />
@@ -72,15 +70,17 @@
                 <Link v-if="recap.dismissUrl" :href="recap.dismissUrl" method="post" as="button" :disabled="busy" :aria-label="copy.dismissRecap" @start="startRecapDismissal" @finish="dismissingRecap = false" class="min-h-11 rounded-lg px-2 text-sm text-gray-600 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-300 disabled:opacity-60">{{ copy.dismissRecapShort }}</Link>
             </div>
         </section>
+        <TransientNotice :message="notice" :suspended="Boolean(celebration)" :dismiss-label="copy.dismissNotice" @dismiss="dismissNotice" />
         <ReadingCelebration v-if="celebration" :payload="celebration" :achievements-url="urls.achievements" :badge-base-url="badgeBaseUrl" @close="celebration = null" />
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, onMounted, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, onMounted, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import HomeReadingCards from '@/components/HomeReadingCards.vue';
 import ReadingCelebration from '@/components/ReadingCelebration.vue';
+import TransientNotice from '@/components/TransientNotice.vue';
 import type { ReadingCelebration as CelebrationPayload } from '@/components/reading-log-types';
 import type { HomeAction } from '@/home-types';
 import DashboardMilestone from '@/components/DashboardMilestone.vue';
@@ -119,10 +119,16 @@ const notice = ref('');
 const celebration = ref<CelebrationPayload | null>(null);
 const busy = computed(() => saving.value || refreshing.value || dismissingRecap.value || !!refreshError.value);
 
+function dismissNotice(restoreFocus: boolean) {
+    notice.value = '';
+    if (restoreFocus) void nextTick(() => document.getElementById('home-title')?.focus({ preventScroll: true }));
+}
+
 async function save(action: HomeAction) {
     if (busy.value) return;
     saving.value = true;
     notice.value = '';
+    const dateLabel = new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${props.home.date}T12:00:00Z`));
     const chapter = [props.home.starter, ...props.home.suggestions, ...props.home.plan?.chapters ?? []]
         .find(c => c && c.book_id === action.book_id && c.chapter === action.chapter);
     try {
@@ -144,7 +150,7 @@ async function save(action: HomeAction) {
         const payload = await result.json();
         if (!mounted) return;
         kept.value = action.action === 'independent';
-        notice.value = chapter ? chapter.book_name + ' ' + chapter.chapter + ' · ' + copy.value.homeSaved : copy.value.homeApplied;
+        notice.value = chapter ? copy.value.homeSaved(`${chapter.book_name} ${chapter.chapter}`, dateLabel) : copy.value.homeApplied;
         celebration.value = payload.celebration;
         await refresh();
     } catch {
@@ -183,6 +189,7 @@ const stopNavigation = router.on('navigate', event => {
 async function refresh() {
     if (refreshing.value || dismissingRecap.value) return;
     refreshing.value = true;
+    announcement.value = '';
     refreshError.value = '';
     controller = new AbortController();
     const dismissalVersion = recapDismissalVersion;

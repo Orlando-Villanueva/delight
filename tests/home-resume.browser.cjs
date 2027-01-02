@@ -9,7 +9,7 @@ async function openHome(context, update) {
         if (route.request().isNavigationRequest()) return route.continue();
         const response = await route.fetch();
         const data = await response.json();
-        update(data.props ?? data);
+        await update(data.props ?? data);
         await route.fulfill({ response, json: data });
     });
     await page.locator('a[href$="/dashboard"]:visible').first().click();
@@ -50,13 +50,62 @@ test('Home clears the saved passage and Keep reading when resuming on another da
     });
     await page.getByRole('button', { name: 'Mark John 2 as read' }).click();
     await page.getByRole('heading', { name: 'Keep reading?' }).waitFor();
-    const notice = page.getByText(/John 2 · Reading logged/);
+    const notice = page.locator('[data-transient-notice]').filter({ hasText: /John 2 logged for/ });
     assert.ok(await notice.isVisible());
     await page.getByRole('button', { name: 'Mark John 3 as read' }).click({ trial: true });
     tomorrow = true;
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.getByRole('heading', { name: 'Continue reading', exact: true }).waitFor();
-    assert.equal(await notice.count(), 0);
+    await notice.waitFor({ state: 'hidden' });
+});
+
+test('Home shows one transient save notice without moving the reading card', async context => {
+    let saved = false;
+    let finishRefresh;
+    const pendingRefresh = new Promise(resolve => { finishRefresh = resolve; });
+    const page = await openHome(context, async data => {
+        if (saved) await pendingRefresh;
+        Object.assign(data.home, {
+            first: false, returning: false, plan: null, starter: null,
+            suggestions: [{ book_id: 43, book_name: 'John', chapter: saved ? 3 : 2 }],
+        });
+    });
+    let finishSave;
+    const pendingSave = new Promise(resolve => { finishSave = resolve; });
+    await page.route('**/dashboard/reading', async route => {
+        await pendingSave;
+        saved = true;
+        return route.fulfill({ json: { first: false, celebration: null } });
+    });
+    const save = page.getByRole('button', { name: 'Mark John 2 as read' });
+    const card = page.locator('section').filter({ has: page.getByRole('heading', { name: /Continue reading|Keep reading/ }) });
+    await save.waitFor();
+    const start = await card.boundingBox();
+    const request = page.waitForRequest('**/dashboard/reading');
+    await save.click();
+    await request;
+    try {
+        assert.ok(await save.isDisabled());
+        assert.equal((await card.boundingBox()).y, start.y);
+        assert.equal(await page.locator('[data-transient-notice]').count(), 0);
+    } finally { finishSave(); }
+    try {
+        const toast = page.locator('[data-transient-notice]');
+        await toast.waitFor();
+        assert.ok(await save.isDisabled());
+        assert.equal((await card.boundingBox()).y, start.y);
+        assert.equal(await card.locator('xpath=ancestor::*[@aria-busy="true"]').count(), 1);
+    } finally { finishRefresh(); }
+    await page.getByRole('heading', { name: 'Keep reading?' }).waitFor();
+    const toast = page.locator('[data-transient-notice]');
+    await toast.waitFor();
+    assert.equal(await toast.count(), 1);
+    assert.match(await toast.innerText(), /John 2 logged for .+\./);
+    assert.equal(await page.locator('main').getByText(/John 2 logged for/).count(), 0);
+    assert.equal((await card.boundingBox()).y, start.y);
+    await page.getByRole('button', { name: 'Mark John 3 as read' }).click({ trial: true });
+    await toast.waitFor({ state: 'hidden', timeout: 10000 });
+    assert.equal((await card.boundingBox()).y, start.y);
 });
 
 test('Home shows the current pass for a recently reread book', async context => {
@@ -122,5 +171,11 @@ for (const [scenario, states, title, action] of [
         await card.getByRole('button', { name }).click();
         assert.deepEqual((await request).postDataJSON(), { ...action, revision: 'plan-revision' });
         await page.getByText('Dashboard updated.', { exact: true }).waitFor({ state: 'attached' });
+        const toast = page.locator('[data-transient-notice]');
+        await toast.waitFor();
+        assert.match(await toast.innerText(), action.action === 'apply' ? /Reading progress applied to your plan\./ : new RegExp(`Genesis ${action.chapter} logged for .+\\.`));
+        assert.equal(await page.locator('main').getByText(/logged for|Reading progress applied to your plan/).count(), 0);
+        await toast.getByRole('button', { name: 'Dismiss notification' }).click();
+        await toast.waitFor({ state: 'hidden' });
     });
 }
