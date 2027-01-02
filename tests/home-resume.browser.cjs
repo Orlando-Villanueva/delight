@@ -107,7 +107,9 @@ for (const [scenario, states, title, action] of [
         const count = states.filter(state => state === 'done').length;
         const progress = count + ' of ' + states.length + (states.length === 1 ? ' chapter' : ' chapters');
         assert.equal(await card.getByRole('progressbar').getAttribute('aria-valuetext'), progress + ' complete');
-        assert.ok(await card.getByText(complete ? progress : progress + ' complete', { exact: false }).isVisible());
+        const passages = states.map((_, index) => `Genesis ${index + 1}`).join(', ');
+        const visibleProgress = complete ? `${passages} · ${progress}` : progress + ' complete';
+        assert.ok(await card.getByText(visibleProgress, { exact: true }).isVisible());
         if (!action) {
             assert.equal(await card.getByRole('button').count(), 0);
             const link = card.getByRole('link', { name: complete ? /Continue to Day 2/ : 'View plan' });
