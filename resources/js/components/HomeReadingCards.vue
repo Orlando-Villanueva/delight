@@ -62,7 +62,7 @@ const copy = computed(() => page.props.reader.locale === 'fr' ? {
 } : {
     day: (n: number) => `Day ${n}`, dayComplete: (n: number) => `Day ${n} complete`, placeToBegin: 'A place to begin', intro: 'Read this chapter in your Bible or favorite Bible app, then come back to record your reading.',
     mark: 'Mark as read', markPassage: (name: string) => `Mark ${name} as read`, viewPlan: 'View plan', continueDay: (n: number) => `Continue to Day ${n} →`, logSomethingElse: 'Log something else',
-    progress: (n: number, total: number) => `${n} of ${total} chapters complete`, chapterCount: (n: number, total: number) => `${n} of ${total} chapters`, planProgress: 'Plan progress', alreadyLogged: 'Already logged', blocked: 'Already counted toward another plan day. Read again tomorrow to count it here.', retryTomorrow: 'Resume tomorrow', loggedToday: 'Logged today', apply: 'Apply to plan',
+    progress: (n: number, total: number) => `${n} of ${total} ${total === 1 ? 'chapter' : 'chapters'} complete`, chapterCount: (n: number, total: number) => `${n} of ${total} ${total === 1 ? 'chapter' : 'chapters'}`, planProgress: 'Plan progress', alreadyLogged: 'Already logged', blocked: 'Already counted toward another plan day. Read again tomorrow to count it here.', retryTomorrow: 'Resume tomorrow', loggedToday: 'Logged today', apply: 'Apply to plan',
     keepReading: 'Keep reading?', pickUp: 'Pick up where you left off', continueReading: 'Continue reading', lastRead: 'Last read', yourReading: 'Your reading', noReading: 'No reading yet', logReading: 'Log a reading', explorePlans: 'Explore plans',
 });
 const passage = (chapter: HomeChapter) => `${chapter.book_name} ${chapter.chapter}`;

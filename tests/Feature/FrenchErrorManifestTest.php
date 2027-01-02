@@ -28,6 +28,7 @@ it('localizes manifest without caching or changing install identifiers', functio
     $en = $this->withHeader('Accept-Language', 'en')->get(LOCALE_MANIFEST_PATH)->assertOk()->json();
     $fr = $this->withHeader('Accept-Language', 'fr')->get(LOCALE_MANIFEST_PATH)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
     expect($fr->json('lang'))->toBe('fr')->and($fr->json('shortcuts.0.name'))->toBe('Ajouter une lecture')
+        ->and($fr->json('description'))->toBe('Un outil gratuit de suivi biblique pour reprendre là où vous en étiez, suivre des plans facultatifs et noter les chapitres lus dans votre Bible ou votre application préférée.')
         ->and($fr->json('screenshots.0.label'))->toBe('Tableau de bord sur mobile')
         ->and($fr->json('icons'))->toBe($en['icons'])->and($fr->json('start_url'))->toBe($en['start_url']);
     $user = User::factory()->create(['preferred_locale' => 'en']);

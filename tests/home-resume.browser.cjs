@@ -84,6 +84,8 @@ for (const [scenario, states, title, action] of [
     ['mixed', ['logged', 'blocked', 'open'], 'Genesis 3', mark(3)],
     ['mixed apply', ['logged', 'open'], 'Genesis 2', apply],
     ['complete', ['done', 'done'], 'Day 1 complete', null],
+    ['single chapter', ['open'], 'Genesis 1', mark(1)],
+    ['single chapter complete', ['done'], 'Day 1 complete', null],
 ]) {
     test('Home plan action when ' + scenario, async context => {
         const complete = states.every(state => state === 'done');
@@ -102,6 +104,10 @@ for (const [scenario, states, title, action] of [
         });
         const card = page.locator('section').filter({ has: page.getByRole('progressbar', { name: 'Plan progress' }) });
         await card.getByRole('heading', { name: title, exact: true }).waitFor();
+        const count = states.filter(state => state === 'done').length;
+        const progress = count + ' of ' + states.length + (states.length === 1 ? ' chapter' : ' chapters');
+        assert.equal(await card.getByRole('progressbar').getAttribute('aria-valuetext'), progress + ' complete');
+        assert.ok(await card.getByText(complete ? progress : progress + ' complete', { exact: false }).isVisible());
         if (!action) {
             assert.equal(await card.getByRole('button').count(), 0);
             const link = card.getByRole('link', { name: complete ? /Continue to Day 2/ : 'View plan' });
