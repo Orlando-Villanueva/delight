@@ -17,6 +17,23 @@ async function openHome(context, update) {
     return page;
 }
 
+test('Home uses the house outline on mobile and desktop navigation', async context => {
+    const page = await openHome(context, () => {});
+    const path = 'M3 10l9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-6h6v6';
+    for (const nav of ['#reader-mobile-navigation', '#reader-sidebar-navigation']) {
+        const home = page.locator(`${nav} a[href$="/dashboard"]`);
+        assert.equal(await home.locator('svg path').getAttribute('d'), path);
+        assert.equal(await home.getAttribute('aria-current'), 'page');
+    }
+    await page.locator('#reader-mobile-navigation a[href$="/logs"]').click();
+    await page.waitForURL('**/logs');
+    for (const nav of ['#reader-mobile-navigation', '#reader-sidebar-navigation']) {
+        const home = page.locator(`${nav} a[href$="/dashboard"]`);
+        assert.equal(await home.locator('svg path').getAttribute('d'), path);
+        assert.equal(await home.getAttribute('aria-current'), null);
+    }
+});
+
 test('Home reloads the whole page on an account switch during resume', async context => {
     let switched = false;
     const page = await openHome(context, data => {

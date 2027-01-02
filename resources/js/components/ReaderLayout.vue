@@ -258,7 +258,7 @@ const links = computed<{ key: 'dashboard' | 'plans' | 'log' | 'history' | 'achie
         key: 'dashboard',
         mobileLabel: copy.value.home,
         href: reader.value.urls.dashboard,
-        icon: 'M3 15v4m6-6v6m6-4v4m6-6v6M3 11l6-5 6 5 5.5-5.5',
+        icon: 'M3 10l9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-6h6v6',
     },
     {
         key: 'plans',

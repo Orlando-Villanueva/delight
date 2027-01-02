@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { ColorValue } from 'react-native';
 
 export const bottomNavigationIcons = {
-  home: 'chart-line',
+  home: 'home-outline',
   log: 'plus',
   plans: 'book-open-page-variant',
   history: 'history',
