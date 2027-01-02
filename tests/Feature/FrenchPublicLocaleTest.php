@@ -24,7 +24,7 @@ it('renders French public entry, guide, and legal pages with a guest language se
         ->assertSee('Français', false)
         ->assertSee('English', false);
 })->with([
-    'landing' => ['/', 'Poursuivez votre lecture de la Bible'],
+    'landing' => ['/', 'Retrouvez votre prochaine lecture biblique'],
     'paper Bible guide' => ['/guides/track-bible-reading-with-a-paper-bible', 'Comment suivre vos lectures avec une Bible papier'],
     'privacy policy' => ['/privacy-policy', 'Politique de confidentialité'],
     'terms' => ['/terms-of-service', 'Conditions d’utilisation'],
@@ -217,8 +217,12 @@ it('selects current Web screenshots in the page language', function (string $loc
     foreach (['dashboard-web', 'guide-reading-form', 'guide-reading-calendar'] as $image) {
         $this->assertFileExists(public_path("images/screenshots/{$image}-{$locale}.jpg"));
     }
+    $sharePreview = $locale === 'fr' ? 'link-preview-fr.png' : 'link-preview.png';
+    $this->assertFileExists(public_path("images/screenshots/{$sharePreview}"));
     $this->withHeader('Accept-Language', $locale)->get('/')
-        ->assertOk()->assertSee("images/screenshots/dashboard-web-{$locale}.jpg", false);
+        ->assertOk()
+        ->assertSee("images/screenshots/dashboard-web-{$locale}.jpg", false)
+        ->assertSee("images/screenshots/{$sharePreview}", false);
     $this->get('/guides/track-bible-reading-with-a-paper-bible')
         ->assertOk()->assertSee("images/screenshots/guide-reading-form-{$locale}.jpg", false)
         ->assertSee("images/screenshots/guide-reading-calendar-{$locale}.jpg", false);

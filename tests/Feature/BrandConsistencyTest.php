@@ -50,23 +50,26 @@ test('landing page explains the Bible reading tracker workflow and product bound
 
     $response->assertSuccessful()
         ->assertSee(sprintf('href="%s"', route('announcements.index')), false)
-        ->assertSee('Keep your Bible reading going, wherever you read')
-        ->assertSee('Your reading, clearly recorded')
+        ->assertSee('Know what to read next in your Bible.')
+        ->assertSee('A simple reading routine')
+        ->assertSee('Find your next reading')
         ->assertSee('Read where you prefer')
-        ->assertSee('Log your chapters')
-        ->assertSee('See your progress')
+        ->assertSee('Mark it as read')
         ->assertSeeText('66-book canon by default')
         ->assertSeeText('optional Catholic 73-book deuterocanonical support')
         ->assertSeeTextInOrder([
-            'Keep your Bible reading going, wherever you read',
-            'Your reading, clearly recorded',
+            'Know what to read next in your Bible.',
+            'A simple reading routine',
             'Tools for your reading routine',
+            'Continue reading',
+            'Reading Plans',
+            'Daily Streak Tracking',
             'Book Completion Grid',
             'optional Catholic 73-book deuterocanonical support',
             'Achievements',
             'Reading Reminders',
         ])
-        ->assertSee('Record what you read, with or without a plan.')
+        ->assertSee('Use your paper Bible or favorite Bible app. A reading plan is optional.')
         ->assertSee('Get Delight for Android')
         ->assertSee('src="'.asset('images/screenshots/android-home-v1.png'), false)
         ->assertSee('Delight is currently free to use.')
@@ -77,7 +80,7 @@ test('landing page explains the Bible reading tracker workflow and product bound
         ->assertSee('Create an account to save your reading history.')
         ->assertSee('Delight needs a connection to load your readings and save new logs.')
         ->assertSee('<div class="mt-12 overflow-hidden rounded-xl border border-gray-200 bg-white">', false)
-        ->assertSee('content="Track Bible chapters, see your progress, and choose optional native reading reminders in Delight for Android. Browser reminders are available on supported web devices."', false);
+        ->assertSee('content="Know what to read next, follow an optional Bible reading plan, and log chapters in Delight. See your progress and choose reading reminders when you need them."', false);
 
     expect(strpos($content, 'id="steps-heading"'))->toBeLessThan(strpos($content, 'id="features-heading"'));
 });
@@ -107,13 +110,14 @@ test('landing page publishes valid web and Android structured data', function ()
 
     expect($structuredData['name'])->toBe('Delight - Bible Reading Tracker')
         ->and($structuredData['operatingSystem'])->toBe('Web Browser, Android 7.0+')
+        ->and($structuredData['featureList'][0])->toBe('Next Reading Guidance')
         ->and($structuredData['featureList'])->toContain('Optional Native Android and Browser Reading Reminders')
         ->and($structuredData['screenshot'])->toBe([
             $desktopScreenshot,
             $androidScreenshot,
         ]);
 
-    $response->assertSee('content="A free Bible reading tracker with progress, streaks, and optional native Android reminders. Browser reminders are available on supported devices."', false);
+    $response->assertSee('content="A free Bible reading tracker to pick up where you left off, follow optional plans, and log chapters from your own Bible or favorite app."', false);
 });
 
 test('landing page uses versioned brand assets', function () {

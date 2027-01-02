@@ -59,6 +59,7 @@ it('renders a dedicated Android social preview for link sharing', function () {
     $response = $this->get(route('android.download'));
 
     $response
+        ->assertSeeText('Find your next reading, log Bible chapters, and keep your progress synchronized with Delight on the web.')
         ->assertSee('<link rel="canonical" href="'.route('android.download').'">', false)
         ->assertSee('<meta property="og:title" content="Delight for Android - Bible Reading Tracker">', false)
         ->assertSee('<meta property="og:image" content="'.$socialImageUrl.'">', false)

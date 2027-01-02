@@ -10,9 +10,12 @@
     [$desktopWidth, $desktopHeight] = getimagesize(public_path("images/screenshots/dashboard-web-{$screenshotLocale}.jpg"));
     $desktopScreenshot = $versionedAsset("images/screenshots/dashboard-web-{$screenshotLocale}.jpg");
     $androidScreenshot = $versionedAsset('images/screenshots/android-home-v1.png');
-    $linkPreviewScreenshot = $versionedAsset('images/screenshots/link-preview.png');
-    $landingDescription = __('Track Bible chapters, see your progress, and choose optional native reading reminders in Delight for Android. Browser reminders are available on supported web devices.');
-    $landingShareDescription = __('A free Bible reading tracker with progress, streaks, and optional native Android reminders. Browser reminders are available on supported devices.');
+    [$androidWidth, $androidHeight] = getimagesize(public_path('images/screenshots/android-home-v1.png'));
+    $linkPreviewScreenshot = $versionedAsset($screenshotLocale === 'fr'
+        ? 'images/screenshots/link-preview-fr.png'
+        : 'images/screenshots/link-preview.png');
+    $landingDescription = __('Know what to read next, follow an optional Bible reading plan, and log chapters in Delight. See your progress and choose reading reminders when you need them.');
+    $landingShareDescription = __('A free Bible reading tracker to pick up where you left off, follow optional plans, and log chapters from your own Bible or favorite app.');
     $structuredData = [
         '@context' => 'https://schema.org',
         '@type' => 'WebApplication',
@@ -41,9 +44,10 @@
             $androidScreenshot,
         ],
         'featureList' => [
+            __('Next Reading Guidance'),
             __('Reading Plans'),
-            __('Daily Streak Tracking'),
             __('Daily Reading Log'),
+            __('Daily Streak Tracking'),
             __('Optional Native Android and Browser Reading Reminders'),
             __('Book Completion Grid'),
             __('Optional Catholic 73-Book Support'),
@@ -183,10 +187,10 @@
                     <!-- Hero Content -->
                     <div class="text-center lg:text-left lg:pr-24">
                         <h1 id="hero-heading" class="text-4xl md:text-5xl font-bold text-gray-900 leading-tight mb-6">
-                            {{ __("Keep your Bible reading going, wherever you read") }}
+                            {{ __("Know what to read next in your Bible.") }}
                         </h1>
                         <p class="text-xl text-gray-600 mb-6 leading-relaxed">
-                            {{ __("Read from your Bible or favorite app. Log chapters in Delight, see your progress, and choose a gentle reminder when you need one.") }}
+                            {{ __("Read from your Bible or favorite app. Follow a plan or read at your own pace, pick up where you left off, and log your next chapter with a tap.") }}
                         </p>
 
                         <!-- Primary CTA -->
@@ -213,7 +217,7 @@
                         <div class="hidden lg:block bg-white rounded-2xl shadow-2xl p-0 transform rotate-1">
                             <div class="rounded-lg overflow-hidden">
                                 <img src="{{ $desktopScreenshot }}"
-                                    alt="{{ __('Delight desktop dashboard showing daily streak, next milestone, summary stats, calendar, and reading progress grid') }}"
+                                    alt="{{ __('Delight web Home showing the next plan chapter, independent reading suggestions, reading rhythm, and recent progress') }}"
                                     class="w-full h-auto max-w-full" width="{{ $desktopWidth }}" height="{{ $desktopHeight }}" loading="eager"
                                     fetchpriority="high" decoding="async" />
                             </div>
@@ -224,8 +228,8 @@
                             <div class="w-full max-w-60 rounded-2xl border-4 border-gray-950 bg-white shadow-2xl">
                                 <div class="rounded-xl overflow-hidden">
                                     <img src="{{ $androidScreenshot }}"
-                                        alt="{{ __('Delight native Android home screen showing a logged reading, reading streak, and 14-day reading rhythm') }}"
-                                        class="w-full h-auto" width="1080" height="2183" loading="lazy"
+                                        alt="{{ __('Delight native Android Home showing the next plan chapter, a Mark as read action, and 14-day reading rhythm') }}"
+                                        class="w-full h-auto" width="{{ $androidWidth }}" height="{{ $androidHeight }}" loading="lazy"
                                         decoding="async" />
                                 </div>
                             </div>
@@ -236,8 +240,8 @@
                             class="hidden lg:block absolute -bottom-6 -right-6 w-36 sm:w-40 lg:w-48 rounded-xl border-4 border-gray-950 bg-white shadow-xl transform rotate-6">
                             <div class="rounded-lg overflow-hidden">
                                 <img src="{{ $androidScreenshot }}"
-                                    alt="{{ __('Delight native Android home screen showing a logged reading, reading streak, and 14-day reading rhythm') }}"
-                                    class="w-full h-auto max-w-full" width="1080" height="2183" loading="lazy"
+                                    alt="{{ __('Delight native Android Home showing the next plan chapter, a Mark as read action, and 14-day reading rhythm') }}"
+                                    class="w-full h-auto max-w-full" width="{{ $androidWidth }}" height="{{ $androidHeight }}" loading="lazy"
                                     decoding="async" fetchpriority="low" />
                             </div>
                         </div>
@@ -250,24 +254,24 @@
         <section class="bg-white py-12 sm:py-20" aria-labelledby="steps-heading">
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div class="mx-auto max-w-3xl text-center">
-                    <h2 id="steps-heading" class="text-3xl font-bold text-gray-900 md:text-4xl">{{ __("Your reading, clearly recorded") }}</h2>
-                    <p class="mt-4 text-lg leading-relaxed text-gray-600">{{ __("Keep using the Bible you love. Delight helps you remember what you read and see your progress grow.") }}</p>
+                    <h2 id="steps-heading" class="text-3xl font-bold text-gray-900 md:text-4xl">{{ __("A simple reading routine") }}</h2>
+                    <p class="mt-4 text-lg leading-relaxed text-gray-600">{{ __("Keep using the Bible you love. Delight helps you find your next reading and keep track of your progress.") }}</p>
                 </div>
                 <ol class="mt-10 grid gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-200 md:grid-cols-3" aria-label="{{ __('How Delight works') }}">
                     <li class="bg-white p-6 md:p-7">
                         <span class="text-sm font-bold text-primary-700">01</span>
-                        <h3 class="mt-3 text-xl font-semibold text-gray-900">{{ __("Read where you prefer") }}</h3>
-                        <p class="mt-2 leading-relaxed text-gray-600">{{ __("Use your paper Bible or favorite Bible app.") }}</p>
+                        <h3 class="mt-3 text-xl font-semibold text-gray-900">{{ __("Find your next reading") }}</h3>
+                        <p class="mt-2 leading-relaxed text-gray-600">{{ __("See the next chapter in your plan, or continue a book you have been reading.") }}</p>
                     </li>
                     <li class="bg-white p-6 md:p-7">
                         <span class="text-sm font-bold text-accent-700">02</span>
-                        <h3 class="mt-3 text-xl font-semibold text-gray-900">{{ __("Log your chapters") }}</h3>
-                        <p class="mt-2 leading-relaxed text-gray-600">{{ __("Record what you read, with or without a plan.") }}</p>
+                        <h3 class="mt-3 text-xl font-semibold text-gray-900">{{ __("Read where you prefer") }}</h3>
+                        <p class="mt-2 leading-relaxed text-gray-600">{{ __("Use your paper Bible or favorite Bible app. A reading plan is optional.") }}</p>
                     </li>
                     <li class="bg-white p-6 md:p-7">
                         <span class="text-sm font-bold text-success-700">03</span>
-                        <h3 class="mt-3 text-xl font-semibold text-gray-900">{{ __("See your progress") }}</h3>
-                        <p class="mt-2 leading-relaxed text-gray-600">{{ __("Return to your history, streaks, and milestones.") }}</p>
+                        <h3 class="mt-3 text-xl font-semibold text-gray-900">{{ __("Mark it as read") }}</h3>
+                        <p class="mt-2 leading-relaxed text-gray-600">{{ __("Mark a suggested chapter as read, or log something else. Your history and progress update as you go.") }}</p>
                     </li>
                 </ol>
                 <p class="mt-6 text-center leading-relaxed text-gray-600">{{ __("Reading from a paper Bible?") }} <a href="{{ route('guides.paper-bible') }}" class="font-semibold text-blue-700 underline underline-offset-4 hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">{{ __("See how to track it") }}</a>.</p>
@@ -282,15 +286,98 @@
                         {{ __("Tools for your reading routine") }}
                     </h2>
                     <p class="text-xl text-gray-600 max-w-3xl mx-auto">
-                        {{ __("Log what you read, see your progress, and get encouragement when it helps.") }}
+                        {{ __("Find your place, keep track of what you read, and get encouragement when it helps.") }}
                     </p>
                 </div>
 
                 <!-- Features Grid -->
                 <ul class="grid md:grid-cols-2 lg:grid-cols-3 gap-8"
                     aria-label="{{ __('Key features of Delight') }}">
-                    <!-- Feature 1: Daily streak tracking -->
-                    <li class="order-2">
+                    <!-- Feature 1: Continue reading -->
+                    <li>
+                        <x-ui.card class="h-full shadow-none">
+                            <x-ui.card-content class="space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="shrink-0 text-gray-800" aria-hidden="true">
+                                        <svg class="w-8 h-8" xmlns="http://www.w3.org/2000/svg" width="24"
+                                            height="24" fill="none" viewBox="0 0 24 24">
+                                            <path stroke="currentColor" stroke-linecap="round"
+                                                stroke-linejoin="round" stroke-width="2"
+                                                d="M12 6.03v13m0-13c-2.819-.831-4.715-1.076-8.029-1.023A.99.99 0 0 0 3 6v11c0 .563.466 1.014 1.03 1.007 3.122-.043 5.018.212 7.97 1.023m0-13c2.819-.831 4.715-1.076 8.029-1.023A.99.99 0 0 1 21 6v11c0 .563-.466 1.014-1.03 1.007-3.122-.043-5.018.212-7.97 1.023" />
+                                        </svg>
+                                    </span>
+                                    <x-ui.card-title class="mb-0">{{ __("Continue reading") }}</x-ui.card-title>
+                                </div>
+                                <p class="text-gray-400 text-xs">{{ __("Never lose your place") }}</p>
+
+                                <!-- Mini preview: suggested next chapter -->
+                                <div class="rounded-xl border border-gray-100 bg-white p-3 space-y-2"
+                                    aria-label="{{ __('Preview of a suggested next chapter') }}">
+                                    <div class="text-sm font-semibold text-gray-600">{{ __('Continue reading') }}</div>
+                                    <div class="flex flex-wrap items-center justify-between gap-2 text-gray-900">
+                                        <span class="font-semibold text-lg">{{ __('John 3') }}</span>
+                                        <span class="rounded-lg bg-primary-600 px-3 py-2 text-sm font-medium text-white">
+                                            {{ __('Mark as read') }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <p class="text-gray-600 leading-relaxed">
+                                    {{ __("Continue a book you have been reading, or log any chapter using the reading form. Your next step stays within reach.") }}
+                                </p>
+                            </x-ui.card-content>
+                        </x-ui.card>
+                    </li>
+
+                    <!-- Feature 2: Reading Plans -->
+                    <li>
+                        <x-ui.card class="h-full shadow-none">
+                            <x-ui.card-content class="space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="shrink-0 text-indigo-500" aria-hidden="true">
+                                        <svg class="w-8 h-8" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                            viewBox="0 0 24 24">
+                                            <path stroke="currentColor" stroke-linecap="round"
+                                                stroke-linejoin="round" stroke-width="2"
+                                                d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4" />
+                                        </svg>
+                                    </span>
+                                    <x-ui.card-title class="mb-0">{{ __("Reading Plans") }}</x-ui.card-title>
+                                </div>
+                                <p class="text-gray-400 text-xs">{{ __("Structured daily guidance") }}</p>
+
+                                <!-- Mini preview: reading plan progress -->
+                                <div class="rounded-xl border border-gray-100 bg-white p-3 space-y-2"
+                                    aria-label="{{ __('Preview of reading plans feature') }}">
+                                    <div class="flex items-center justify-between text-sm text-gray-800">
+                                        <span class="font-semibold">{{ __("Day 42") }}</span>
+                                        <span class="text-indigo-600 font-medium">{{ app()->getLocale() === 'fr' ? '11,5 %' : '11.5%' }}</span>
+                                    </div>
+                                    <div class="w-full bg-indigo-100 rounded-full h-2">
+                                        <div class="bg-indigo-500 h-2 rounded-full" style="width: 11.5%"></div>
+                                    </div>
+                                    <div class="flex items-center gap-2 text-sm text-gray-600">
+                                        <span
+                                            class="inline-flex items-center justify-center w-5 h-5 bg-success-100 text-success-600 rounded-full">
+                                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd"
+                                                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                                    clip-rule="evenodd" />
+                                            </svg>
+                                        </span>
+                                        <span>{{ __("Genesis 1-3") }}</span>
+                                    </div>
+                                </div>
+
+                                <p class="text-gray-600 leading-relaxed">
+                                    {{ __("Follow an optional reading plan with the next unfinished chapter and clear daily progress, even when you read ahead or at your own pace.") }}
+                                </p>
+                            </x-ui.card-content>
+                        </x-ui.card>
+                    </li>
+
+                    <!-- Feature 3: Daily streak tracking -->
+                    <li>
                         <x-ui.card class="h-full shadow-none">
                             <x-ui.card-content class="space-y-3">
                                 <div class="flex items-center gap-3">
@@ -333,98 +420,8 @@
                         </x-ui.card>
                     </li>
 
-                    <!-- Feature 2: Reading Plans (Featured) -->
-                    <li class="order-6">
-                        <x-ui.card class="h-full shadow-none">
-                            <x-ui.card-content class="space-y-3">
-                                <div class="flex items-center gap-3">
-                                    <span class="shrink-0 text-indigo-500" aria-hidden="true">
-                                        <svg class="w-8 h-8" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                            viewBox="0 0 24 24">
-                                            <path stroke="currentColor" stroke-linecap="round"
-                                                stroke-linejoin="round" stroke-width="2"
-                                                d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4" />
-                                        </svg>
-                                    </span>
-                                    <x-ui.card-title class="mb-0">{{ __("Reading Plans") }}</x-ui.card-title>
-                                </div>
-                                <p class="text-gray-400 text-xs">{{ __("Structured daily guidance") }}</p>
-
-                                <!-- Mini preview: reading plan progress -->
-                                <div class="rounded-xl border border-gray-100 bg-white p-3 space-y-2"
-                                    aria-label="{{ __('Preview of reading plans feature') }}">
-                                    <div class="flex items-center justify-between text-sm text-gray-800">
-                                        <span class="font-semibold">{{ __("Day 42") }}</span>
-                                        <span class="text-indigo-600 font-medium">{{ app()->getLocale() === 'fr' ? '11,5 %' : '11.5%' }}</span>
-                                    </div>
-                                    <div class="w-full bg-indigo-100 rounded-full h-2">
-                                        <div class="bg-indigo-500 h-2 rounded-full" style="width: 11.5%"></div>
-                                    </div>
-                                    <div class="flex items-center gap-2 text-sm text-gray-600">
-                                        <span
-                                            class="inline-flex items-center justify-center w-5 h-5 bg-success-100 text-success-600 rounded-full">
-                                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                                                <path fill-rule="evenodd"
-                                                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                                    clip-rule="evenodd" />
-                                            </svg>
-                                        </span>
-                                        <span>{{ __("Genesis 1-3") }}</span>
-                                    </div>
-                                </div>
-
-                                <p class="text-gray-600 leading-relaxed">
-                                    {{ __("Follow structured reading plans to guide your Bible journey. Track daily progress, mark chapters complete, and never lose your place.") }}
-                                </p>
-                            </x-ui.card-content>
-                        </x-ui.card>
-                    </li>
-
-                    <!-- Feature 3: Daily Reading Log -->
-                    <li class="order-1">
-                        <x-ui.card class="h-full shadow-none">
-                            <x-ui.card-content class="space-y-3">
-                                <div class="flex items-center gap-3">
-                                    <span class="shrink-0 text-gray-800" aria-hidden="true">
-                                        <svg class="w-8 h-8" xmlns="http://www.w3.org/2000/svg" width="24"
-                                            height="24" fill="none" viewBox="0 0 24 24">
-                                            <path stroke="currentColor" stroke-linecap="round"
-                                                stroke-linejoin="round" stroke-width="2"
-                                                d="M12 6.03v13m0-13c-2.819-.831-4.715-1.076-8.029-1.023A.99.99 0 0 0 3 6v11c0 .563.466 1.014 1.03 1.007 3.122-.043 5.018.212 7.97 1.023m0-13c2.819-.831 4.715-1.076 8.029-1.023A.99.99 0 0 1 21 6v11c0 .563-.466 1.014-1.03 1.007-3.122-.043-5.018.212-7.97 1.023" />
-                                        </svg>
-                                    </span>
-                                    <x-ui.card-title class="mb-0">{{ __("Daily Reading Log") }}</x-ui.card-title>
-                                </div>
-                                <p class="text-gray-400 text-xs">{{ __("Never lose your place") }}</p>
-
-                                <!-- Mini preview: compact form footprint -->
-                                <div class="rounded-xl border border-gray-100 bg-white p-3 space-y-2"
-                                    aria-label="{{ __('Preview of reading log form') }}">
-                                    <div class="grid grid-cols-2 gap-2 text-sm text-gray-700">
-                                        <div class="rounded-lg border border-gray-200 px-3 py-2 bg-gray-50">{{ __("Book") }}</div>
-                                        <div class="rounded-lg border border-gray-200 px-3 py-2 bg-gray-50 text-right">
-                                            {{ __('Chapter') }}</div>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <div
-                                            class="flex-1 rounded-lg border border-gray-200 px-3 py-2 bg-white text-sm text-gray-500">
-                                            {{ __('Notes (optional)') }}</div>
-                                        <span
-                                            class="inline-flex items-center justify-center text-white bg-accent-500 hover:bg-accent-600 focus:outline-none focus:ring-4 focus:ring-accent-300 font-medium rounded-full text-sm px-5 py-2 dark:bg-accent-600 dark:hover:bg-accent-700 dark:focus:ring-accent-800">
-                                            {{ __('Log') }}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <p class="text-gray-600 leading-relaxed">
-                                    {{ __("Log your daily reading in seconds with our intuitive book and chapter selector. Simple tracking that fits seamlessly into your routine.") }}
-                                </p>
-                            </x-ui.card-content>
-                        </x-ui.card>
-                    </li>
-
                     <!-- Feature 4: Book Completion Grid -->
-                    <li class="order-4">
+                    <li>
                         <x-ui.card class="h-full shadow-none">
                             <x-ui.card-content class="space-y-3">
                                 <div class="flex items-center gap-3">
@@ -474,7 +471,7 @@
                     </li>
 
                     <!-- Feature 5: Achievements -->
-                    <li class="order-5">
+                    <li>
                         <x-ui.card class="h-full shadow-none">
                             <x-ui.card-content class="space-y-3">
                                 <div class="flex items-center gap-3">
@@ -524,7 +521,7 @@
                     </li>
 
                     <!-- Feature 6: Reading reminders -->
-                    <li class="order-3">
+                    <li>
                         <x-ui.card class="h-full shadow-none">
                             <x-ui.card-content class="space-y-3">
                                 <div class="flex items-center gap-3">
@@ -625,10 +622,10 @@
         <section class="py-20 bg-gradient-to-br from-[#3366CC] to-[#2952A3]" aria-labelledby="final-cta-heading">
             <div class="max-w-4xl mx-auto text-center px-4 sm:px-6 lg:px-8">
                 <h2 id="final-cta-heading" class="text-3xl md:text-4xl font-bold text-white mb-6">
-                    {{ __("Ready to keep a clearer reading record?") }}
+                    {{ __("Ready for your next reading?") }}
                 </h2>
                 <p class="text-xl text-white mb-8">
-                    {{ __("Create a free account, log what you read, and watch your progress grow. Reminders are there if you want them.") }}
+                    {{ __("Create a free account, find your next passage, and keep a record of what you read. Reminders are there if you want them.") }}
                 </p>
                 <x-ui.button variant="accent" size="lg" href="{{ route('register') }}">
                     {{ __("Create Your Free Account") }}
@@ -645,7 +642,7 @@
                 <div class="md:col-span-3 lg:col-span-2">
                     <h3 class="text-2xl font-bold mb-4">Delight</h3>
                     <p class="text-gray-300 leading-relaxed">
-                        {{ __("Your Bible reading tracker for building consistent Scripture habits through simple logging, streak tracking, and motivating progress visualization.") }}
+                        {{ __("Your Bible reading tracker for finding what to read next, recording your reading, and building a lasting habit at your own pace.") }}
                     </p>
                 </div>
 

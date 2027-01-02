@@ -5,7 +5,7 @@
 
 @php
     $androidPageTitle = 'Delight for Android - Bible Reading Tracker';
-    $androidPageDescription = 'Download Delight for Android to log Bible readings, protect your streak, and keep your reading history synchronized with Delight on the web.';
+    $androidPageDescription = 'Download Delight for Android to find your next reading, log Bible chapters, and keep your reading progress synchronized with Delight on the web.';
     $androidPageUrl = route('android.download');
     $androidSocialImageUrl = asset('images/android-social-preview.png');
     $androidSocialImageAlt = 'Download Delight for Android — the Delight Bible reading tracker shown with the Android robot and app home screen.';
@@ -62,7 +62,7 @@
                     </div>
 
                     <p class="mt-6 max-w-2xl text-lg leading-relaxed text-gray-700 dark:text-gray-300">
-                        Log Bible readings, protect your streak, and keep your reading history synchronized with Delight on the web.
+                        Find your next reading, log Bible chapters, and keep your progress synchronized with Delight on the web.
                     </p>
                 </div>
 
