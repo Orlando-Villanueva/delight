@@ -5,6 +5,17 @@
             <h1 id="home-title" tabindex="-1" class="text-2xl font-bold tracking-tight sm:text-3xl">{{ home.starter ? copy.welcome : home.returning ? copy.welcomeBack : copy.homeTitle }}</h1>
             <time v-if="!home.starter" :datetime="home.date" class="text-sm text-gray-600 dark:text-gray-300">{{ today }}</time>
         </header>
+        <section v-if="recap.show" aria-labelledby="dashboard-recap-title"
+            class="flex flex-col gap-3 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6 dark:border-primary-800 dark:bg-primary-900/20">
+            <div class="min-w-0">
+                <h2 id="dashboard-recap-title" class="font-semibold text-gray-900 dark:text-white">{{ recap.dismissUrl ? copy.recapPreview(recap.year) : copy.recapLive(recap.year) }}</h2>
+                <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">{{ recap.dismissUrl ? (recap.isFinal ? copy.recapActivity : copy.recapShareReady) : copy.recapTeaser }}</p>
+            </div>
+            <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <a :href="recap.url" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">{{ copy.viewRecap }}</a>
+                <Link v-if="recap.dismissUrl" :href="recap.dismissUrl" method="post" as="button" :disabled="busy" :aria-label="copy.dismissRecap" @start="startRecapDismissal" @finish="dismissingRecap = false" class="min-h-11 rounded-lg px-2 text-sm text-gray-600 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-300 disabled:opacity-60">{{ copy.dismissRecapShort }}</Link>
+            </div>
+        </section>
         <div v-if="refreshError" role="alert" class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-red-200 bg-white px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-gray-800 dark:text-red-300"><p>{{ refreshError }}</p><button type="button" class="min-h-11 rounded-lg font-medium underline underline-offset-4 focus-visible:outline-2" @click="refresh">{{ copy.retry }}</button><a :href="page.props.reader.urls.dashboard" class="inline-flex min-h-11 items-center rounded-lg underline focus-visible:outline-2">{{ copy.refreshPage }}</a></div>
         <p class="sr-only" role="status">{{ saving ? copy.saving : refreshing ? copy.updatingOverview : announcement }}</p>
         <div class="grid items-start gap-5" :aria-busy="saving || refreshing" :class="home.first ? 'grid-cols-1' : 'xl:grid-cols-[minmax(0,1.85fr)_minmax(18rem,1fr)]'">
@@ -17,7 +28,7 @@
                 <section :class="card">
                     <div class="flex flex-wrap items-center justify-between">
                         <h2 class="text-lg font-bold">{{ copy.homeRhythm }}</h2>
-                        <Link :href="urls.history" :class="linkClass">{{ copy.viewHistory }} →</Link>
+                        <Link v-if="!recentActivity.length" :href="urls.history" :class="linkClass">{{ copy.viewHistory }} →</Link>
                     </div>
                     <dl class="mt-2 grid grid-cols-2 gap-3">
                         <div v-for="stat in [[copy.homeStreak, copy.days(streak.currentStreak)], [copy.personalBest, copy.days(streak.longestStreak)]]" :key="stat[0]" class="flex flex-col-reverse">
@@ -29,9 +40,12 @@
                     <p v-if="hasReadToday" class="mt-3 text-sm text-emerald-800 dark:text-emerald-300">✓ {{ copy.homeLogged }}</p>
                 </section>
                 <section v-if="recentActivity.length" :class="card">
-                    <h2 class="mb-2 text-lg font-bold">{{ copy.homeRecent }}</h2>
+                    <div class="flex flex-wrap items-center justify-between gap-x-2">
+                        <h2 class="text-lg font-bold">{{ copy.homeRecent }}</h2>
+                        <Link :href="urls.history" :class="linkClass">{{ copy.viewHistory }} →</Link>
+                    </div>
                     <ul class="divide-y divide-gray-200 dark:divide-gray-700">
-                        <li v-for="reading in recentActivity.slice(0, 3)" :key="reading.id" class="flex flex-wrap items-center justify-between gap-2 py-3 last:pb-0">
+                        <li v-for="reading in recentActivity" :key="reading.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 last:pb-0">
                             <strong>{{ reading.passageText }}</strong>
                             <time :datetime="reading.dateRead" class="text-sm text-gray-600 dark:text-gray-300">{{ reading.timeAgo }}</time>
                         </li>
@@ -59,17 +73,6 @@
                 <DashboardMilestone :milestone="milestone" :badge-base-url="badgeBaseUrl" :achievements-url="urls.achievements" />
             </div>
         </div>
-        <section v-if="recap.show" aria-labelledby="dashboard-recap-title"
-            class="flex flex-col gap-3 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6 dark:border-primary-800 dark:bg-primary-900/20">
-            <div class="min-w-0">
-                <h2 id="dashboard-recap-title" class="font-semibold text-gray-900 dark:text-white">{{ recap.dismissUrl ? copy.recapPreview(recap.year) : copy.recapLive(recap.year) }}</h2>
-                <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">{{ recap.dismissUrl ? (recap.isFinal ? copy.recapActivity : copy.recapShareReady) : copy.recapTeaser }}</p>
-            </div>
-            <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
-                <a :href="recap.url" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">{{ copy.viewRecap }}</a>
-                <Link v-if="recap.dismissUrl" :href="recap.dismissUrl" method="post" as="button" :disabled="busy" :aria-label="copy.dismissRecap" @start="startRecapDismissal" @finish="dismissingRecap = false" class="min-h-11 rounded-lg px-2 text-sm text-gray-600 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-gray-300 disabled:opacity-60">{{ copy.dismissRecapShort }}</Link>
-            </div>
-        </section>
         <TransientNotice :message="notice" :suspended="Boolean(celebration)" :dismiss-label="copy.dismissNotice" @dismiss="dismissNotice" />
         <ReadingCelebration v-if="celebration" :payload="celebration" :achievements-url="urls.achievements" :badge-base-url="badgeBaseUrl" @close="celebration = null" />
     </div>

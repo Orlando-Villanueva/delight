@@ -124,6 +124,64 @@ test('Home shows the current pass for a recently reread book', async context => 
     assert.equal(await row.locator('[style*="width"]').evaluate(bar => bar.style.width), '25%');
 });
 
+test('Home keeps an eligible recap invitation above reading actions', async context => {
+    let eligible = true;
+    const page = await openHome(context, data => {
+        Object.assign(data.home, {
+            first: false, returning: false, plan: null, starter: null,
+            suggestions: [{ book_id: 43, book_name: 'John', chapter: 2 }],
+        });
+        Object.assign(data.recap, {
+            show: eligible, year: 2026, isFinal: true, url: '/recap/2026', dismissUrl: '/recap/dismiss',
+        });
+    });
+    const invitation = page.locator('section[aria-labelledby="dashboard-recap-title"]');
+    const reading = page.getByRole('button', { name: 'Mark John 2 as read' });
+    await invitation.waitFor();
+    assert.ok(await invitation.evaluate(node => node.previousElementSibling?.tagName === 'HEADER'));
+    assert.ok(await reading.evaluate(node => Boolean(document.querySelector('section[aria-labelledby="dashboard-recap-title"]').compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    assert.equal(await invitation.getByRole('link', { name: 'View recap' }).getAttribute('href'), '/recap/2026');
+    assert.ok(await invitation.getByRole('button', { name: 'Dismiss recap invitation' }).isVisible());
+    for (const width of [390, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        const heading = await page.locator('#home-title').boundingBox();
+        const recap = await invitation.boundingBox();
+        const action = await reading.boundingBox();
+        assert.ok(recap.y >= heading.y + heading.height && action.y >= recap.y + recap.height);
+    }
+    eligible = false;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await invitation.waitFor({ state: 'hidden' });
+    assert.ok(await reading.isVisible());
+});
+
+test('Home presents all available recent readings in server order with a History link', async context => {
+    let count = 4;
+    const readings = Array.from({ length: 10 }, (_, index) => ({
+        id: 10 - index, passageText: `Genesis ${10 - index}`, dateRead: '2027-01-02', timeAgo: `${index + 1} minutes ago`,
+    }));
+    const page = await openHome(context, data => {
+        data.home.first = false;
+        data.recentActivity = readings.slice(0, count);
+    });
+    const recent = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Recent readings', exact: true }) });
+    const passages = recent.locator('li strong');
+    await recent.waitFor();
+    assert.deepEqual(await passages.allTextContents(), readings.slice(0, 4).map(reading => reading.passageText));
+    const history = recent.getByRole('link', { name: 'View History →' });
+    assert.match(await history.getAttribute('href'), /\/logs$/);
+    assert.equal(await page.getByRole('link', { name: 'View History →' }).count(), 1);
+    count = 10;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await passages.nth(9).waitFor();
+    assert.deepEqual(await passages.allTextContents(), readings.map(reading => reading.passageText));
+    await page.getByText('Dashboard updated.', { exact: true }).waitFor({ state: 'attached' });
+    count = 0;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await recent.waitFor({ state: 'hidden' });
+    assert.match(await page.getByRole('link', { name: 'View History →' }).getAttribute('href'), /\/logs$/);
+});
+
 const mark = chapter => ({ action: 'plan', book_id: 1, chapter });
 const apply = { action: 'apply' };
 for (const [scenario, states, title, action] of [
