@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { BootstrapData } from '@/api/bootstrap';
 import type { HomeAction, HomeReading } from '@/api/home';
@@ -9,6 +9,8 @@ export function useHomeReading(home: HomeReading | undefined, refresh: () => Pro
   const request = useAuthenticatedApi();
   const client = useQueryClient();
   const saving = useRef(false);
+  const [notice, setNotice] = useState<{ first: boolean; passage?: string; action: HomeAction['action'] } | null>(null);
+  const dismissNotice = useCallback(() => setNotice(null), []);
   const rollover = home?.next_day_at;
   const mutation = useMutation({
     retry: false,
@@ -17,11 +19,12 @@ export function useHomeReading(home: HomeReading | undefined, refresh: () => Pro
       const result = await request<{ first: boolean }>('/api/v1/home/reading', { method: 'POST', body });
       return { ...result, passage, action: body.action };
     },
-    onSettled: async () => {
+    onSettled: async (result) => {
       // A lost response may still mean the reading was saved.
       void client.invalidateQueries({ queryKey: ['plans'] });
       void client.invalidateQueries({ queryKey: ['reading-history'] });
       await client.invalidateQueries({ queryKey: ['bootstrap'] });
+      if (result) setNotice(result);
       saving.current = false;
     },
   });
@@ -46,6 +49,7 @@ export function useHomeReading(home: HomeReading | undefined, refresh: () => Pro
     if (!home || saving.current || cached?.status !== 'success' ||
       cached.fetchStatus !== 'idle' || cached.data?.home?.revision !== home.revision) return;
     saving.current = true;
+    setNotice(null);
     const chapter = [home.starter, ...home.suggestions, ...(home.plan?.chapters ?? [])].find(
       (item) => item && item.book_id === action.book_id && item.chapter === action.chapter,
     );
@@ -55,5 +59,5 @@ export function useHomeReading(home: HomeReading | undefined, refresh: () => Pro
     });
   }
 
-  return { mutation, save };
+  return { mutation, save, notice, dismissNotice };
 }

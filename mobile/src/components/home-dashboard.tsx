@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
@@ -10,6 +11,7 @@ import {
 
 import { type HomeDashboardData } from '@/api/bootstrap';
 import { HomeReadingCards } from '@/components/home-reading-cards';
+import { TransientNotice } from '@/components/transient-notice';
 import { useHomeReading } from '@/hooks/use-home-reading';
 import { useBootstrap } from '@/hooks/use-bootstrap';
 import { themeTokens } from '@/theme/tokens';
@@ -53,14 +55,23 @@ function ReadingRhythm({ data, french }: Readonly<{ data: HomeDashboardData; fre
             <View key={date} accessible
               accessibilityLabel={formatDate(date, french) + ': ' + status + (today ? (french ? '. Aujourd’hui' : '. Today') : '')}
               style={{ flex: 1, height: 24, borderRadius: 5, borderWidth: today ? 2 : 0,
-                borderColor: colors.primary, backgroundColor: count ? colors.success : colors.border }} />
+                borderColor: colors.primary, backgroundColor: count ? colors.success : colors.border,
+                alignItems: 'center', justifyContent: 'center' }}>
+              {today && count > 0 ? (
+                <MaterialCommunityIcons testID="home-today-read-check" accessible={false}
+                  name="check" size={14} color={colors.successContrast} />
+              ) : null}
+            </View>
           );
         })}
       </View>
-      <Text style={{ color: data.has_read_today ? colors.success : colors.mutedText }}>
-        {data.has_read_today ? (french ? '✓ Lecture enregistrée aujourd’hui' : '✓ Reading logged today')
-          : (french ? 'Vert · jour de lecture' : 'Green · day read')}
-      </Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View accessible={false} style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors.success }} />
+          <Text style={{ color: colors.mutedText, fontSize: 12 }}>{french ? 'Jour de lecture' : 'Day read'}</Text>
+        </View>
+        <Text style={{ color: colors.mutedText, fontSize: 12, fontWeight: '600' }}>{french ? 'Aujourd’hui' : 'Today'}</Text>
+      </View>
     </View>
   );
 }
@@ -81,7 +92,7 @@ export function HomeDashboard() {
   const router = useRouter();
   const { data, isPending, isRefetchError, isRefetching, refresh } = useBootstrap();
 
-  const { mutation, save } = useHomeReading(data?.home, refresh);
+  const { mutation, save, notice, dismissNotice } = useHomeReading(data?.home, refresh);
 
   if (isPending) {
     return <LoadingState />;
@@ -121,52 +132,54 @@ export function HomeDashboard() {
   const { home } = data;
   const french = home?.locale === 'fr';
   const log = () => router.navigate('/(tabs)/log');
-  const passage = mutation.data?.passage ? mutation.data.passage + ' · ' : '';
-  const confirmation = mutation.data?.first
+  const passage = notice?.passage ? notice.passage + ' · ' : '';
+  const confirmation = notice?.first
     ? (french ? 'Bravo pour votre première lecture !' : 'Your first reading is logged!')
-    : mutation.data?.action === 'apply'
+    : notice?.action === 'apply'
       ? (french ? 'Lecture appliquée au plan.' : 'Applied to your plan.')
       : passage + (french ? 'Lecture enregistrée.' : 'Reading logged.');
 
   return (
-    <ScrollView
-      testID="home-dashboard"
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ gap: 16, padding: themeTokens.spacing.section }}
-      refreshControl={
-        <RefreshControl
-          testID="home-refresh-control"
-          refreshing={isRefetching}
-          onRefresh={() => void refresh()}
-          tintColor={colors.primary}
-        />
-      }
-      style={{ flex: 1, backgroundColor: colors.background }}
-    >
-      <Text style={{ color: colors.mutedText, fontWeight: '600' }}>{formatDate(data.today, french)}</Text>
-      {isRefetchError || mutation.isError ? (
-        <Pressable accessibilityRole="button" onPress={() => void refresh()}
-          style={{ minHeight: themeTokens.minimumTouchTarget, justifyContent: 'center' }}>
-          <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>
-            {isRefetchError ? (french ? 'Actualisation impossible' : 'We couldn’t refresh your dashboard')
-              : (french ? 'Enregistrement non confirmé.' : 'Couldn’t confirm your reading. Check your progress.')}
-          </Text>
-          <Text style={{ color: colors.primary }}>{french ? 'Actualiser' : 'Refresh'}</Text>
-        </Pressable>
+    <>
+      <ScrollView
+        testID="home-dashboard"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ gap: 16, padding: themeTokens.spacing.section }}
+        refreshControl={
+          <RefreshControl
+            testID="home-refresh-control"
+            refreshing={isRefetching}
+            onRefresh={() => void refresh()}
+            tintColor={colors.primary}
+          />
+        }
+        style={{ flex: 1, backgroundColor: colors.background }}
+      >
+        <Text style={{ color: colors.mutedText, fontWeight: '600' }}>{formatDate(data.today, french)}</Text>
+        {isRefetchError || mutation.isError ? (
+          <Pressable accessibilityRole="button" onPress={() => void refresh()}
+            style={{ minHeight: themeTokens.minimumTouchTarget, justifyContent: 'center' }}>
+            <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>
+              {isRefetchError ? (french ? 'Actualisation impossible' : 'We couldn’t refresh your dashboard')
+                : (french ? 'Enregistrement non confirmé.' : 'Couldn’t confirm your reading. Check your progress.')}
+            </Text>
+            <Text style={{ color: colors.primary }}>{french ? 'Actualiser' : 'Refresh'}</Text>
+          </Pressable>
+        ) : null}
+        {home ? (
+          <HomeReadingCards home={home} busy={isRefetching || isRefetchError || mutation.isPending}
+            kept={mutation.isSuccess && mutation.data?.action === 'independent'} onSave={save} onLog={log}
+            onPlans={() => router.navigate('/(tabs)/plans')} />
+        ) : (
+          <Pressable accessibilityRole="button" onPress={log} style={{ minHeight: themeTokens.minimumTouchTarget }}>
+            <Text style={{ color: colors.primary }}>Log a reading</Text>
+          </Pressable>
+        )}
+        {!home?.first ? <ReadingRhythm data={data} french={french} /> : null}
+      </ScrollView>
+      {notice ? (
+        <TransientNotice message={confirmation} bottom={8} onDismiss={dismissNotice} />
       ) : null}
-      {mutation.isSuccess ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: colors.success, fontWeight: '600' }}>{confirmation}</Text>
-      ) : null}
-      {home ? (
-        <HomeReadingCards home={home} busy={isRefetching || isRefetchError || mutation.isPending}
-          kept={mutation.isSuccess && mutation.data?.action === 'independent'} onSave={save} onLog={log}
-          onPlans={() => router.navigate('/(tabs)/plans')} />
-      ) : (
-        <Pressable accessibilityRole="button" onPress={log} style={{ minHeight: themeTokens.minimumTouchTarget }}>
-          <Text style={{ color: colors.primary }}>Log a reading</Text>
-        </Pressable>
-      )}
-      {!home?.first ? <ReadingRhythm data={data} french={french} /> : null}
-    </ScrollView>
+    </>
   );
 }

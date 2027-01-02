@@ -123,12 +123,41 @@ describe('native Home dashboard', () => {
     const mark = await screen.findByRole('button', { name: 'Mark John 1 as read' });
     await fireEvent.press(mark);
     await fireEvent.press(mark);
-    expect(await screen.findByText('Your first reading is logged!')).toBeOnTheScreen();
+    expect(await screen.findByTestId('transient-notice')).toHaveTextContent(/Your first reading is logged!/);
     expect(screen.getByText('John 2')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Keep reading?' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Dismiss notification' }));
+    await waitFor(() => expect(screen.queryByTestId('transient-notice')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Mark John 2 as read' })).toBeOnTheScreen();
     expect(mockRequest).toHaveBeenCalledTimes(3);
     expect(mockRequest).toHaveBeenNthCalledWith(2, '/api/v1/home/reading', {
       method: 'POST', body: { action: 'independent', book_id: 43, chapter: 1, revision: 'initial' },
     });
+  });
+
+  it('replaces the toast for consecutive confirmed readings without inline feedback', async () => {
+    const reading = { ...home, starter: null, first: false, suggestions: [{ ...john, chapter: 2 }] };
+    mockRequest.mockResolvedValueOnce(bootstrap({ home: reading }))
+      .mockResolvedValueOnce({ first: false })
+      .mockResolvedValueOnce(bootstrap({
+        home: { ...reading, revision: 'second', suggestions: [{ ...john, chapter: 3 }] },
+        has_read_today: true,
+      }))
+      .mockResolvedValueOnce({ first: false })
+      .mockResolvedValueOnce(bootstrap({
+        home: { ...reading, revision: 'third', suggestions: [{ ...john, chapter: 4 }] },
+        has_read_today: true,
+      }));
+    await renderHome();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mark John 2 as read' }));
+    expect(await screen.findByTestId('transient-notice')).toHaveTextContent(/John 2 · Reading logged/);
+    expect(screen.getByText('Today')).toBeOnTheScreen();
+    expect(screen.queryByText('✓ Reading logged today')).toBeNull();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mark John 3 as read' }));
+    await waitFor(() => expect(screen.getByTestId('transient-notice')).toHaveTextContent(/John 3 · Reading logged/));
+    expect(screen.queryByText('John 2 · Reading logged.')).toBeNull();
+    expect(screen.queryByText('John 4')).toBeOnTheScreen();
+    expect(mockRequest).toHaveBeenCalledTimes(5);
   });
 
   it('confirms a first save even if the refresh fails and keeps stale actions disabled', async () => {
@@ -151,7 +180,7 @@ describe('native Home dashboard', () => {
     }));
     await renderHome();
     await fireEvent.press(await screen.findByRole('button', { name: 'Marquer Jean 2 comme lu' }));
-    expect(await screen.findByText('Jean 2 · Lecture enregistrée.')).toBeOnTheScreen();
+    expect(await screen.findByTestId('transient-notice')).toHaveTextContent(/Jean 2 · Lecture enregistrée/);
   });
 
   it('reconciles an interrupted save without retrying or reporting success', async () => {
@@ -162,7 +191,7 @@ describe('native Home dashboard', () => {
     expect(await screen.findByText(/Couldn’t confirm/)).toBeOnTheScreen();
     expect(mockRequest).toHaveBeenCalledTimes(3);
     expect(mockRequest).toHaveBeenLastCalledWith('/api/v1/bootstrap');
-    expect(screen.queryByText('Your first reading is logged!')).toBeNull();
+    expect(screen.queryByTestId('transient-notice')).toBeNull();
   });
 
   it('keeps rhythm and accessible local dates below reading actions', async () => {
@@ -177,7 +206,20 @@ describe('native Home dashboard', () => {
     expect(screen.getByText('11 days')).toBeOnTheScreen();
     expect(screen.getByLabelText('Sunday, August 9: No reading')).toBeOnTheScreen();
     expect(screen.getByLabelText('Monday, August 10: Read. Today')).toHaveStyle({ borderWidth: 2 });
+    expect(screen.getByTestId('home-today-read-check')).toBeOnTheScreen();
+    expect(screen.getByText('Today')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Log a reading' })).toBeOnTheScreen();
+  });
+
+  it('labels today without a success check when no reading is logged', async () => {
+    mockRequest.mockResolvedValue(bootstrap({
+      home: { ...home, first: false, starter: null, last: 'John 1' },
+      activity: [{ date: '2026-08-09', count: 1 }, { date: '2026-08-10', count: 0 }],
+    }));
+    await renderHome();
+    expect(await screen.findByText('Today')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Monday, August 10: No reading. Today')).toHaveStyle({ borderWidth: 2 });
+    expect(screen.queryByTestId('home-today-read-check')).toBeNull();
   });
 
   it('offers a recoverable error state', async () => {
