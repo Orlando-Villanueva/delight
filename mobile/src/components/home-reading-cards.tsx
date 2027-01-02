@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, Text, View } from 'react-native';
 
 import type { HomeAction, HomeReading } from '@/api/home';
+import { bottomNavigationIcons } from '@/components/bottom-navigation-icon';
 import { HomeLandscape } from '@/components/home-landscape';
 import { themeTokens } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -64,7 +65,7 @@ function Action({
 
 const copyByLocale = {
   en: {
-    day: (n: number) => `DAY ${n}`, complete: (n: number) => `Day ${n} complete`,
+    day: (n: number) => `Day ${n}`, complete: (n: number) => `Day ${n} complete`,
     blocked: 'Already counted toward another plan day. Read again tomorrow to count it here.',
     retryTomorrow: 'Resume tomorrow',
     place: 'A PLACE TO BEGIN', already: 'Already logged',
@@ -77,7 +78,7 @@ const copyByLocale = {
     log: 'Log a reading', explore: 'Explore plans',
   },
   fr: {
-    day: (n: number) => `JOUR ${n}`, complete: (n: number) => `Jour ${n} terminé`,
+    day: (n: number) => `Jour ${n}`, complete: (n: number) => `Jour ${n} terminé`,
     blocked: 'Déjà comptabilisé pour un autre jour du plan. Relisez ce passage demain pour ce jour.',
     retryTomorrow: 'À reprendre demain',
     place: 'UN POINT DE DÉPART', already: 'Déjà lu',
@@ -123,10 +124,22 @@ export function HomeReadingCards({ home, busy, kept, onSave, onLog, onPlans }: P
           <HomeLandscape intro={!plan} />
           <View style={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-              <MaterialCommunityIcons accessible={false} name="book-open-page-variant-outline" size={18} color={colors.primary} />
-              <Text style={{ flexShrink: 1, color: colors.primary, fontSize: 12, fontWeight: '700', letterSpacing: 1 }}>
-                {plan ? `${plan.name.toUpperCase()} · ${copy.day(plan.day)}` : copy.place}
-              </Text>
+              <MaterialCommunityIcons
+                accessible={false}
+                name={plan ? bottomNavigationIcons.plans : 'book-open-page-variant-outline'}
+                size={18}
+                color={colors.primary}
+              />
+              {plan ? (
+                <Text style={{ flexShrink: 1, color: colors.mutedText, fontSize: 14 }}>
+                  <Text style={{ color: colors.text, fontWeight: '600' }}>{plan.name}</Text>
+                  {' · ' + copy.day(plan.day)}
+                </Text>
+              ) : (
+                <Text style={{ flexShrink: 1, color: colors.primary, fontSize: 12, fontWeight: '700', letterSpacing: 1 }}>
+                  {copy.place}
+                </Text>
+              )}
             </View>
             <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 29, fontWeight: '700', maxWidth: '68%' }}>
               {heroTitle}

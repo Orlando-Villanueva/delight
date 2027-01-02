@@ -3,7 +3,16 @@
         <section v-if="home.plan || home.starter" class="hero relative isolate overflow-hidden rounded-xl border border-gray-200 bg-linear-to-br from-white to-blue-100 p-5 sm:p-7 dark:border-gray-700 dark:from-gray-800 dark:to-[#213553]" :class="{ intro: !home.plan }">
             <HomeLandscape />
             <div class="relative">
-                <p class="flex max-w-2/3 items-center gap-2 text-xs font-bold tracking-widest text-primary-700 uppercase dark:text-primary-300"><ReadingActionIcon icon="book" />{{ home.plan ? `${home.plan.name} · ${copy.day(home.plan.day)}` : copy.placeToBegin }}</p>
+                <p v-if="home.plan" class="flex max-w-2/3 items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                    <ReadingActionIcon icon="clipboard" />
+                    <span class="min-w-0 wrap-anywhere">
+                        <span class="font-semibold text-gray-800 dark:text-gray-100">{{ home.plan.name }}</span>
+                        <span class="whitespace-nowrap"> · {{ copy.day(home.plan.day) }}</span>
+                    </span>
+                </p>
+                <p v-else class="flex max-w-2/3 items-center gap-2 text-xs font-bold tracking-widest text-primary-700 uppercase dark:text-primary-300">
+                    <ReadingActionIcon icon="book" />{{ copy.placeToBegin }}
+                </p>
                 <h2 class="hero-title mt-3 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl dark:text-white">{{ heroTitle }}</h2>
                 <p v-if="home.plan" class="hero-sub mt-2 text-sm text-gray-700 dark:text-gray-200">{{ home.plan.complete ? `${planPassages} · ${copy.chapterCount(completedCount, home.plan.chapters.length)}` : copy.progress(completedCount, home.plan.chapters.length) }}</p>
                 <p v-else class="intro-copy mt-3 max-w-md text-sm leading-6 text-gray-700 dark:text-gray-200">{{ copy.intro }}</p>

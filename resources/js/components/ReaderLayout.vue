@@ -203,6 +203,7 @@
 </template>
 
 <script setup lang="ts">
+import { planIcon } from '@/plan-icon';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import type { ReaderPageProps } from '@/reader-types';
@@ -263,7 +264,7 @@ const links = computed<{ key: 'dashboard' | 'plans' | 'log' | 'history' | 'achie
         key: 'plans',
         mobileLabel: copy.value.plans,
         href: reader.value.urls.plans,
-        icon: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4',
+        icon: planIcon,
     },
     {
         key: 'log',

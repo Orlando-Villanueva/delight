@@ -40,11 +40,11 @@ onBeforeUnmount(() => { clearInterval(timer); document.removeEventListener('visi
 <style scoped>
 .landscape { --zenith: transparent; --horizon: transparent; --sun: #ffb465; --birds: #5b779e; --far: #8eaee0; --middle: #5c84bf; --near: #3763a3; --front: #254676; --art-height: 268px; position: absolute; inset: 0 0 0 auto; width: 48%; pointer-events: none; z-index: -1; mask-image: linear-gradient(90deg, transparent, #000 50%); background: linear-gradient(to bottom, transparent 0 calc(var(--art-height) - 1px), var(--front) calc(var(--art-height) - 1px)); }
 .landscape svg { position: absolute; inset: 0; width: 100%; height: 100%; max-height: var(--art-height); }
-.sunrise { --zenith: #f3cbcb; --horizon: #ffe6c0; --sun: #fffae4; --birds: #975569; --far: #db9b98; --middle: #ae7e96; --near: #735d88; --front: #45476d; }
-.sunset { --zenith: #81599d; --horizon: #ff9e64; --sun: #ffe28d; --birds: #563964; --far: #b36380; --middle: #874279; --near: #593674; --front: #352557; }
-.night { --zenith: #141a49; --horizon: #445a9f; --far: #536cb0; --middle: #344980; --near: #243667; --front: #121f46; }
+.sunrise { --zenith: #ffdfd6; --horizon: #ffedca; --sun: #ffc467; --birds: #975569; --far: #efb6a1; --middle: #df9e96; --near: #bc8795; --front: #8c7898; }
+.sunset { --zenith: #d4bfec; --horizon: #ffb68a; --sun: #ffe28d; --birds: #563964; --far: #e69eaa; --middle: #ce87a0; --near: #ab739a; --front: #805e92; }
+.night { --zenith: #899ad7; --horizon: #c6d6fa; --far: #a7bcec; --middle: #839bd2; --near: #647fbd; --front: #46629b; }
 @media (prefers-color-scheme: dark) {
-    .sunrise { --zenith: #554868; --horizon: #ffb088; --birds: #f6ced3; --far: #c67d82; --middle: #965e79; --near: #634d79; --front: #3a3861; }
+    .sunrise { --zenith: #554868; --horizon: #ffb088; --sun: #fffae4; --birds: #f6ced3; --far: #c67d82; --middle: #965e79; --near: #634d79; --front: #3a3861; }
     .sunset { --zenith: #36295f; --horizon: #ef805b; --far: #a65372; --middle: #72386c; --near: #502e66; --front: #2b1e4e; }
     .night { --zenith: #0e1534; --horizon: #34477c; --far: #465a97; --middle: #2c3c74; --near: #1c2956; --front: #0f1638; }
 }
@@ -54,5 +54,8 @@ onBeforeUnmount(() => { clearInterval(timer); document.removeEventListener('visi
 .sunrise .birds, .sunset .birds { transform: translate(19px, -28px); }
 .landscape:not(.daytime) { mask-image: linear-gradient(90deg, transparent, #000 61%); }
 @media (max-width: 640px) { .landscape { width: 46%; --art-height: 210px; } }
+@media (max-width: 640px) and (prefers-color-scheme: light) {
+    .landscape:not(.daytime) { mask-image: linear-gradient(90deg, transparent, #0002 20%, #000b 53%, black 81%); }
+}
 @media (max-width: 365px) { .landscape { --art-height: 184px; } }
 </style>
