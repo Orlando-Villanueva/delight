@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\MobileBootstrapResource;
 use App\Models\User;
 use App\Services\BibleReferenceService;
+use App\Services\HomeReadingService;
 use App\Services\ReadingCalendarService;
 use App\Services\ReadingFormService;
 use App\Services\StreakStateService;
@@ -16,6 +17,7 @@ class MobileBootstrapController extends Controller
 {
     public function __invoke(
         Request $request,
+        HomeReadingService $home,
         ReadingCalendarService $readingCalendar,
         BibleReferenceService $bibleReferenceService,
         ReadingFormService $readingFormService,
@@ -32,6 +34,7 @@ class MobileBootstrapController extends Controller
         $streaks = $userStatisticsService->getStreakStatistics($user);
 
         return new MobileBootstrapResource([
+            'home' => $home->forMobile($user),
             'user' => $user,
             'today' => $today->toDateString(),
             'yesterday' => $today->copy()->subDay()->toDateString(),

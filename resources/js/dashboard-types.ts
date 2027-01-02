@@ -33,6 +33,9 @@ export type DashboardGoal = { key: string; contextKey: string; displayName: stri
 export type DashboardMilestone = { latest: { displayName: string; description: string; icon: string; earnedAt: string | null } | null; milestone: DashboardGoal | null };
 export type DashboardOnboarding = { show: boolean; canRemind: boolean; dismissUrl: string; remindUrl: string; plansUrl: string };
 export type DashboardProps = {
+    readerContext: string;
+    home: import('./home-types').HomeReading;
+    homeSaveUrl: string;
     hasReadToday: boolean;
     badgeBaseUrl: string;
     streak: DashboardStreak;

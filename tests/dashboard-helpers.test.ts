@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadDashboard, milestoneProgress, readingChart } from '../resources/js/dashboard-helpers.ts';
-import type { DashboardGoal, DashboardProps } from '../resources/js/dashboard-types.ts';
+import { currentBookProgress, loadDashboard, milestoneProgress, readingChart } from '../resources/js/dashboard-helpers.ts';
+import type { BookProgress, DashboardGoal, DashboardProps } from '../resources/js/dashboard-types.ts';
 
 function goal(key: string, current: number, target: number): DashboardGoal {
     return { key, contextKey: 'test', displayName: 'Test goal', description: '', icon: '', style: '', current, target, progressPercent: 0 };
@@ -9,6 +9,9 @@ function goal(key: string, current: number, target: number): DashboardGoal {
 
 function dashboardProps(): DashboardProps {
     return {
+        readerContext: 'reader-context',
+        home: { date: '2026-12-24', next_day_at: 1798156800000, timezone: 'UTC', revision: 'revision', first: false, returning: false, last: null, suggestions: [], starter: null, plan: null, recent_book_ids: [] },
+        homeSaveUrl: '/dashboard/reading',
         hasReadToday: false,
         badgeBaseUrl: '/images/achievements',
         streak: {
@@ -75,6 +78,9 @@ test('loadDashboard distinguishes expired sessions, HTTP failures, malformed res
     await assert.rejects(loadDashboard('/dashboard', controller.signal, async () => response(null)), malformedError);
     await assert.rejects(loadDashboard('/dashboard', controller.signal, async () => response({ hasReadToday: false })), malformedError);
 
+    await assert.rejects(loadDashboard('/dashboard', controller.signal,
+        async () => response({ ...dashboardProps(), readerContext: undefined })), malformedError);
+
     let attempts = 0;
     const fetcher = async () => {
         attempts += 1;
@@ -98,4 +104,15 @@ test('network failures use localized dashboard copy', async () => {
 test('malformed JSON uses localized dashboard recovery copy', async () => {
     const messages = { expired: 'Session expirée', unable: 'Échec', tryAgain: 'Veuillez réessayer' };
     await assert.rejects(loadDashboard('/dashboard', new AbortController().signal, async () => new Response('<html>'), messages), { message: messages.tryAgain });
+});
+
+test('Home and Books show progress toward the same next completion', () => {
+    const jonah: BookProgress = {
+        book_id: 32, name: 'Jonah', chapter_count: 4, chapters_read: 4, percentage: 100,
+        status: 'completed', completed_count: 1, next_completion_chapters: 1,
+        next_completion_missing_chapters: [2, 3, 4], next_completion_progress_percent: 25,
+    };
+    assert.deepEqual(currentBookProgress(jonah), { chapters: 1, percent: 25 });
+    assert.deepEqual(currentBookProgress({ ...jonah, completed_count: 0, chapters_read: 3, percentage: 75 }),
+        { chapters: 3, percent: 75 });
 });

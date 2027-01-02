@@ -8,10 +8,12 @@ use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\AndroidDownloadController;
 use App\Http\Controllers\AnnualRecapController;
 use App\Http\Controllers\Auth\GoogleOAuthController;
+use App\Http\Controllers\BooksController;
 use App\Http\Controllers\Dashboard\NotificationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExternalReadingController;
 use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\HomeReadingController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\MarketingPreferencesController;
 use App\Http\Controllers\OnboardingController;
@@ -136,6 +138,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', EstablishReadingTimezone::class])->group(function () {
     // Main Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/books', BooksController::class)->name('books.index');
+    Route::post('/dashboard/reading', HomeReadingController::class)->middleware(SerializePlanWrites::class)->name('dashboard.reading');
     Route::get('/external-reading', [ExternalReadingController::class, 'edit'])->name('external-reading.edit');
     Route::put('/external-reading', [ExternalReadingController::class, 'update'])->name('external-reading.update');
 

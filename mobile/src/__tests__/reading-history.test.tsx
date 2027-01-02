@@ -846,6 +846,28 @@ describe('reading history', () => {
     expect(screen.queryByText('John 1')).not.toBeOnTheScreen();
   });
 
+  it('reloads shifted older pages when a Home checkoff invalidates history', async () => {
+    request
+      .mockResolvedValueOnce(historyResponse(1, 2, '2026-08-10'))
+      .mockResolvedValueOnce(historyResponse(2, 2, '2026-08-09', [
+        readingGroup({ log_ids: [104], passage: 'John 4', date_read: '2026-08-09' }),
+      ]))
+      .mockResolvedValueOnce(historyResponse(1, 3, '2026-08-11', [
+        readingGroup({ log_ids: [105], passage: 'John 5', date_read: '2026-08-11' }),
+      ]))
+      .mockResolvedValueOnce(historyResponse(2, 3, '2026-08-10'));
+
+    const screen = await renderHistory();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('John 4')).toBeOnTheScreen();
+    await act(async () => { await screen.queryClient.invalidateQueries({ queryKey: ['reading-history'] }); });
+    expect(await screen.findByText('John 5')).toBeOnTheScreen();
+    expect(screen.queryByText('John 4')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('John 1-2')).toBeOnTheScreen();
+    expect(request).toHaveBeenLastCalledWith('/api/v1/reading-logs?page=2');
+  });
+
   it('replaces appended pages from page one when refreshed', async () => {
     request
       .mockResolvedValueOnce(historyResponse(1, 2, '2026-08-10'))

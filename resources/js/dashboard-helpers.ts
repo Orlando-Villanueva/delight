@@ -21,6 +21,12 @@ export function milestoneProgress(goal: DashboardGoal, locale = 'en') {
     return `${goal.current} of ${goal.target} ${goal.target === 1 ? unit.slice(0, -1) : unit}`;
 }
 
+export function currentBookProgress(book: BookProgress) {
+    return book.completed_count > 0
+        ? { chapters: book.next_completion_chapters, percent: book.next_completion_progress_percent }
+        : { chapters: book.chapters_read, percent: book.percentage };
+}
+
 export function bookDetails(book: BookProgress, locale = 'en') {
     if (locale.startsWith('fr')) {
         if (book.completed_count > 0) return `${book.name} : terminé ${book.completed_count} fois; ${book.next_completion_chapters} chapitre${book.next_completion_chapters > 1 ? 's' : ''} sur ${book.chapter_count} avant la prochaine réussite`;
@@ -56,7 +62,9 @@ export async function loadDashboard(url: string, signal: AbortSignal, fetcher = 
     if (!response.ok) throw new Error(errors.unable);
     try {
         const data = await response.json() as DashboardProps;
-        if (!data || typeof data !== 'object' || typeof data.hasReadToday !== 'boolean' || typeof data.badgeBaseUrl !== 'string'
+        if (!data || typeof data !== 'object' || typeof data.readerContext !== 'string' || !data.readerContext
+            || !Number.isFinite(data.home?.next_day_at) || typeof data.home?.revision !== 'string' || !Array.isArray(data.home.suggestions) || typeof data.homeSaveUrl !== 'string'
+            || typeof data.hasReadToday !== 'boolean' || typeof data.badgeBaseUrl !== 'string'
             || typeof data.streak?.currentStreak !== 'number' || !Array.isArray(data.streak?.activity14DayCounts)
             || !data.streak.presentation || typeof data.summary?.totalChapters !== 'number'
             || !Array.isArray(data.calendar?.days) || !Array.isArray(data.bookProgress?.old_testament?.processed_books)

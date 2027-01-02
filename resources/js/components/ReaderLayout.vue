@@ -14,7 +14,7 @@
             <nav id="reader-sidebar-navigation" :aria-label="m.navigation" class="flex flex-col gap-1 px-2">
                 <component
                     :is="linkComponent(link)"
-                    v-for="link in links"
+                    v-for="link in sidebarLinks"
                     :key="link.key"
                     :href="link.href"
                     :title="m[link.key]"
@@ -135,6 +135,7 @@
                                     </p>
                                 </div>
                                 <div class="p-2">
+                                    <Link :href="reader.urls.books" class="block rounded-lg px-3 py-3 text-sm hover:bg-gray-100 focus-visible:outline-2 dark:text-gray-300 dark:hover:bg-gray-700 lg:hidden" @click="closeNavigationMenus">{{ m.books }}</Link>
                                     <component
                                         :is="key === 'settings' || key === 'feedback' ? Link : 'a'"
                                         v-for="key in accountLinks"
@@ -220,7 +221,8 @@ const stopPlanHistoryRefresh = router.on('navigate', event => {
 
 const m = computed(() => ({
     navigation: copy.value.navigation,
-    dashboard: copy.value.dashboard,
+    dashboard: copy.value.homeTitle,
+    books: copy.value.books,
     plans: copy.value.plans,
     log: copy.value.logReading,
     history: copy.value.history,
@@ -283,6 +285,12 @@ const links = computed<{ key: 'dashboard' | 'plans' | 'log' | 'history' | 'achie
     },
 ]);
 
+const sidebarLinks = computed(() => [
+    ...links.value.slice(0, 2),
+    { key: 'books' as const, mobileLabel: copy.value.books, href: reader.value.urls.books, icon: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5V4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5Z' },
+    ...links.value.slice(2),
+]);
+
 function pathname(value: string) {
     return new URL(value, 'https://reader.invalid').pathname;
 }
@@ -292,7 +300,7 @@ function linkComponent(link: { key: string; href: string }) {
         return Link;
     }
 
-    return ['dashboard', 'log', 'history', 'achievements'].includes(link.key) ? Link : 'a';
+    return ['dashboard', 'books', 'log', 'history', 'achievements'].includes(link.key) ? Link : 'a';
 }
 
 function isCurrent(link: { key: string; href: string }) {

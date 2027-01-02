@@ -123,7 +123,8 @@ test('expired and failed saves keep the draft, warn on departure and allow retry
         assert.match(await page.locator('main').innerText(), /Total · 5/);
         assert.ok(await warnsBeforeUnload(page));
     }
-    await page.waitForURL('**/dashboard#book-progress');
+    await page.waitForURL('**/books');
+    await page.getByRole('heading', { name: 'Books', exact: true }).waitFor();
 });
 
 test('leaving during a pending save warns and ignores a late success after unmount', async context => {

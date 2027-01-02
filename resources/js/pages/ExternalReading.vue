@@ -260,7 +260,7 @@ async function save(target: 'collection' | 'reading' = 'reading') {
         }
         saved = true;
         if (target === 'collection') window.location.reload();
-        else window.location.replace(returnToWelcome ? reader.urls.dashboard : reader.urls.dashboard + '#book-progress');
+        else window.location.replace(returnToWelcome ? reader.urls.dashboard : reader.urls.books);
     } catch {
         if (active) error.value = copy.error;
     } finally {

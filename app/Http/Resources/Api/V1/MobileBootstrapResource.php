@@ -19,6 +19,7 @@ class MobileBootstrapResource extends JsonResource
 
         return [
             'user' => new MobileUserResource($this->resource['user']),
+            'home' => $this->resource['home'],
             'today' => $this->resource['today'],
             'yesterday' => $this->resource['yesterday'],
             'books' => $this->resource['books'],

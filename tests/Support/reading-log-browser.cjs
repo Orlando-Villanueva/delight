@@ -18,9 +18,12 @@ async function openReadingLog(testContext) {
     await page.locator('#login-password').fill(DELIGHT_TEST_PASSWORD);
     await page.locator('form').filter({ has: page.locator('#login-password') }).locator('button[type=submit]').click();
     await page.waitForURL(readingUrl.href);
-    const readerBundle = page.locator('script[type="module"][src*="/build/assets/reader-"]');
+    const viteOrigin = process.env.DELIGHT_TEST_VITE_ORIGIN;
+    const readerBundle = page.locator(viteOrigin
+        ? 'script[type="module"][src$="/resources/js/reader.ts"]'
+        : 'script[type="module"][src*="/build/assets/reader-"]');
     await readerBundle.waitFor({ state: 'attached' });
-    assert.equal(await readerBundle.evaluate((script) => new URL(script.src).origin), readingUrl.origin);
+    assert.equal(await readerBundle.evaluate((script) => new URL(script.src).origin), viteOrigin || readingUrl.origin);
 
     return page;
 }
