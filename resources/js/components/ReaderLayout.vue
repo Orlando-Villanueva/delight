@@ -135,7 +135,7 @@
                                     </p>
                                 </div>
                                 <div class="p-2">
-                                    <Link :href="reader.urls.books" class="block rounded-lg px-3 py-3 text-sm hover:bg-gray-100 focus-visible:outline-2 dark:text-gray-300 dark:hover:bg-gray-700 lg:hidden" @click="closeNavigationMenus">{{ m.books }}</Link>
+                                    <Link :href="reader.urls.books" class="block rounded-lg px-3 py-3 text-sm hover:bg-gray-100 focus-visible:outline-2 dark:text-gray-300 dark:hover:bg-gray-700 lg:hidden" @start="closeNavigationMenus">{{ m.books }}</Link>
                                     <component
                                         :is="key === 'settings' || key === 'feedback' ? Link : 'a'"
                                         v-for="key in accountLinks"

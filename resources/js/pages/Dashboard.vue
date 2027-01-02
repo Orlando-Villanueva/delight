@@ -193,10 +193,13 @@ async function refresh() {
             window.location.reload();
             return;
         }
-        router.replace<DashboardProps & ReaderPageProps>({
-            props: current => mounted && dismissalVersion === recapDismissalVersion ? { ...current, ...data } : current,
-            preserveState: true, preserveScroll: true,
-            onSuccess: () => { if (mounted && dismissalVersion === recapDismissalVersion) announcement.value = copy.value.dashboardErrors.updated; },
+        await new Promise<void>(resolve => {
+            router.replace<DashboardProps & ReaderPageProps>({
+                props: current => mounted && dismissalVersion === recapDismissalVersion ? { ...current, ...data } : current,
+                preserveState: true, preserveScroll: true,
+                onSuccess: () => { if (mounted && dismissalVersion === recapDismissalVersion) announcement.value = copy.value.dashboardErrors.updated; },
+                onFinish: () => resolve(),
+            });
         });
     } catch (error) {
         if (mounted && dismissalVersion === recapDismissalVersion) refreshError.value = error instanceof Error ? error.message : copy.value.dashboardErrors.tryAgain;

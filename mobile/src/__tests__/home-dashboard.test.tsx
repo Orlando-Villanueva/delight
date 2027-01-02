@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 
 import HomeScreen from '@/app/(tabs)/home';
+import { useHomeReading } from '@/hooks/use-home-reading';
 import { useAuthenticatedApi } from '@/auth/auth-context';
 
 const mockRequest = jest.fn();
@@ -206,6 +207,40 @@ describe('native Home dashboard', () => {
     expect(screen.getByRole('button', { name: 'Mark John 1 as read' })).toBeDisabled();
     expect(screen.queryByText('Your dashboard could not be loaded')).not.toBeOnTheScreen();
     await waitFor(() => expect(screen.getByTestId('home-refresh-control')).toHaveProp('refreshing', false));
+  });
+
+  it('checks for day rollover while open, defers during a save and stops after unmount', async () => {
+    jest.useFakeTimers({ now: home.next_day_at - 90000 });
+    try {
+      const client = new QueryClient();
+      mockQueryClient = client;
+      const reading = { ...home, returning: false, last: null, recent_book_ids: [] };
+      client.setQueryData(['bootstrap'], { home: reading });
+      const refresh = jest.fn(async () => {});
+      let finishSave!: () => void;
+      mockRequest.mockReturnValueOnce(new Promise(resolve => {
+        finishSave = () => resolve({ first: true });
+      }));
+      const { result, unmount } = await renderHook(() => useHomeReading(reading, refresh), {
+        wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+      });
+      const tick = () => act(async () => { await jest.advanceTimersByTimeAsync(60000); });
+
+      await tick();
+      expect(refresh).not.toHaveBeenCalled();
+      await act(async () => result.current.save({ action: 'independent', book_id: 43, chapter: 1 }));
+      await tick();
+      expect(mockRequest).toHaveBeenCalledTimes(1);
+      expect(refresh).not.toHaveBeenCalled();
+      await act(async () => finishSave());
+      await tick();
+      expect(refresh).toHaveBeenCalledTimes(1);
+      await unmount();
+      await tick();
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('refreshes on pull-to-refresh and app foregrounding', async () => {
