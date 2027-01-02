@@ -39,7 +39,7 @@ it('keeps the French landing hero and SEO description explicit about Bible readi
             'Delight est un outil gratuit de suivi de lecture biblique. Lisez dans votre Bible ou votre application préférée, avec ou sans plan. Notez vos lectures, suivez vos progrès et reprenez là où vous en étiez.',
             'Créer votre compte gratuit',
         ])
-        ->assertSee('<meta name="description" content="Delight est un outil gratuit de suivi de lecture biblique. Notez les chapitres lus, suivez vos progrès et retrouvez votre prochaine lecture, à votre rythme.">', false)
+        ->assertSee('<meta name="description" content="Delight est un outil gratuit de suivi de lecture biblique. Notez vos lectures, suivez vos progrès et retrouvez votre prochaine lecture, avec ou sans plan.">', false)
         ->assertSee('<title>Delight - Suivi de lecture biblique</title>', false);
 });
 
