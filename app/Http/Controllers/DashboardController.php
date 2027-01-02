@@ -7,6 +7,8 @@ use App\Models\UserAchievement;
 use App\Services\AchievementService;
 use App\Services\AnnualRecapService;
 use App\Services\BibleReferenceService;
+use App\Services\BookProgressService;
+use App\Services\HomeReadingService;
 use App\Services\ReadingCalendarService;
 use App\Services\ReadingFormService;
 use App\Services\StreakStateService;
@@ -21,6 +23,8 @@ use Inertia\Response;
 class DashboardController extends Controller
 {
     public function __construct(
+        private BookProgressService $books,
+        private HomeReadingService $home,
         private ReadingFormService $readingFormService,
         private UserStatisticsService $statisticsService,
         private StreakStateService $streakStateService,
@@ -71,7 +75,15 @@ class DashboardController extends Controller
         $calendarData = $this->statisticsService->getMonthlyCalendarData($user);
         $dashboardMilestone = $this->achievementService->getDashboardMilestone($user, $stats['book_progress']);
 
+        $home = $this->home->forUser($user);
         $props = [
+            // A different session or active plan needs fresh navigation from the Inertia shell.
+            'readerContext' => hash('sha256', json_encode([
+                $user->id, csrf_token(), app()->getLocale(), $this->readingCalendar->timezoneFor($user),
+                $user->includesDeuterocanonicalBooks(), $home['plan']['slug'] ?? null,
+            ], JSON_THROW_ON_ERROR)),
+            'home' => $home,
+            'homeSaveUrl' => route('dashboard.reading'),
             'hasReadToday' => $hasReadToday,
             'streak' => [
                 'currentStreak' => (int) $stats['streaks']['current_streak'],
@@ -97,7 +109,7 @@ class DashboardController extends Controller
                 'elapsedDays' => (int) $stats['reading_summary']['days_since_first_reading'],
             ],
             'calendar' => $this->normalizeCalendar($calendarData, $accountNow),
-            'bookProgress' => $this->localizedBookProgress($stats['book_progress'], $user),
+            'bookProgress' => $this->books->localizedBookProgress($stats['book_progress'], $user),
             'recentActivity' => collect($stats['recent_activity'])
                 ->take(10)
                 ->map(fn (array $reading): array => [
@@ -216,35 +228,6 @@ class DashboardController extends Controller
     private function dateString(mixed $date): string
     {
         return $date instanceof CarbonInterface ? $date->toDateString() : (string) $date;
-    }
-
-    private function localizedBookProgress(array $progress, User $user): array
-    {
-        foreach (['old_testament', 'new_testament', 'deuterocanonical'] as $testamentKey) {
-            if (! is_array($progress[$testamentKey] ?? null)) {
-                continue;
-            }
-
-            if (app()->getLocale() === 'fr') {
-                $progress[$testamentKey]['testament'] = match ($testamentKey) {
-                    'old_testament' => __('reader.testaments.old'),
-                    'new_testament' => __('reader.testaments.new'),
-                    default => __('reader.testaments.deuterocanonical'),
-                };
-            }
-            $progress[$testamentKey]['processed_books'] = collect($progress[$testamentKey]['processed_books'] ?? [])
-                ->map(function (array $book) use ($user): array {
-                    if (app()->getLocale() === 'fr') {
-                        $book['name'] = $this->bibleReferenceService->getBibleBook(
-                            (int) $book['book_id'], 'fr', $user->includesDeuterocanonicalBooks() || (int) $book['book_id'] > 66
-                        )['name'] ?? $book['name'];
-                    }
-
-                    return $book;
-                })->all();
-        }
-
-        return $progress;
     }
 
     private function localizedRecentPassage(array $reading, User $user): string

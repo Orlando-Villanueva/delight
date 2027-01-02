@@ -45,13 +45,15 @@ function useReadingHistory(refreshReadTodayStatus: () => Promise<{ isSuccess: bo
   });
   const { refetch } = initialPage;
 
-  const pages = useMemo(
-    () => initialPage.data ? [initialPage.data, ...loadedPages] : [],
-    [initialPage.data, loadedPages],
-  );
+  // Later pages are valid only for the first page they were loaded against.
+  // A Home checkoff can shift every page boundary without a pull-to-refresh.
+  const pages = useMemo(() => {
+    if (!initialPage.data) return [];
+    return loadedPages[0] === initialPage.data ? loadedPages : [initialPage.data];
+  }, [initialPage.data, loadedPages]);
   const days = useMemo(() => mergeReadingHistoryPages(pages), [pages]);
-  const lastLoadedPage = loadedPages.at(-1)?.currentPage ?? initialPage.data?.currentPage ?? 0;
-  const lastPage = loadedPages.at(-1)?.lastPage ?? initialPage.data?.lastPage ?? 0;
+  const lastLoadedPage = pages.at(-1)?.currentPage ?? 0;
+  const lastPage = pages.at(-1)?.lastPage ?? 0;
   const hasNextPage = initialPage.data !== undefined && lastLoadedPage < lastPage;
 
   const refresh = useCallback(async () => {
@@ -94,7 +96,8 @@ function useReadingHistory(refreshReadTodayStatus: () => Promise<{ isSuccess: bo
     try {
       const page = await fetchReadingHistoryPage(request, lastLoadedPage + 1);
 
-      if (refreshGeneration !== refreshGenerationRef.current) {
+      if (refreshGeneration !== refreshGenerationRef.current ||
+          queryClient.getQueryData(['reading-history', 1]) !== pages[0]) {
         return;
       }
 
@@ -104,13 +107,9 @@ function useReadingHistory(refreshReadTodayStatus: () => Promise<{ isSuccess: bo
         return;
       }
 
-      setLoadedPages((currentPages) => {
-        if (currentPages.some((currentPage) => currentPage.currentPage === page.currentPage)) {
-          return currentPages;
-        }
-
-        return [...currentPages, page];
-      });
+      if (!pages.some((existing) => existing.currentPage === page.currentPage)) {
+        setLoadedPages([...pages, page]);
+      }
     } catch (error) {
       if (refreshGeneration === refreshGenerationRef.current) {
         setLoadMoreError(error instanceof Error ? error : new Error('The next page could not be loaded.'));
@@ -119,7 +118,7 @@ function useReadingHistory(refreshReadTodayStatus: () => Promise<{ isSuccess: bo
       isLoadingMoreRef.current = false;
       setIsLoadingMore(false);
     }
-  }, [hasNextPage, lastLoadedPage, pages, refresh, request]);
+  }, [hasNextPage, lastLoadedPage, pages, queryClient, refresh, request]);
 
   const refreshAfterMutation = useCallback((minimumPages = 0) => {
     if (mutationRefreshRef.current) {
@@ -135,8 +134,8 @@ function useReadingHistory(refreshReadTodayStatus: () => Promise<{ isSuccess: bo
         if (!bootstrapResult.isSuccess) {
           throw new Error('Home could not refresh. Try refreshing again.');
         }
-        queryClient.setQueryData(['reading-history', 1], refreshedPages[0]);
-        setLoadedPages(refreshedPages.slice(1));
+        const first = queryClient.setQueryData<ReadingHistoryPage>(['reading-history', 1], refreshedPages[0]);
+        setLoadedPages(first ? [first, ...refreshedPages.slice(1)] : []);
         return mergeReadingHistoryPages(refreshedPages);
       } finally {
         mutationRefreshRef.current = null;

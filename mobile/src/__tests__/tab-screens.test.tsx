@@ -30,6 +30,10 @@ function bootstrap() {
       user: { id: 1, name: 'Reader', email: 'reader@example.com' },
       today: '2026-08-10',
       yesterday: '2026-08-09',
+      home: {
+        date: '2026-08-10', timezone: 'America/Toronto', revision: 'current', first: true,
+        starter: { book_id: 43, book_name: 'John', chapter: 1 }, suggestions: [], plan: null,
+      },
       books: [{ id: 43, name: 'John', chapters: 21, testament: 'new' }],
       recent_book_ids: [43],
       has_read_today: false,
@@ -92,7 +96,7 @@ describe('mobile tab screens', () => {
       '(tabs)/log/index': LogScreen,
     }, { initialUrl: '/home', wrapper: Wrapper });
 
-    expect(await screen.findByText('No recent reading activity')).toBeOnTheScreen();
+    expect(await screen.findByText('John 1')).toBeOnTheScreen();
     const labels = ['Home tab', 'Plans tab', 'Reading history tab', 'Log a reading'];
     const controls = screen.getAllByRole('button').map((button) => button.props.accessibilityLabel);
     expect(controls.filter((label) => labels.includes(label))).toEqual(labels);
@@ -105,18 +109,18 @@ describe('mobile tab screens', () => {
       expect(label).toHaveStyle({ alignSelf: 'stretch' });
       expect(label.props.allowFontScaling).not.toBe(false);
     }
-    await fireEvent.press(screen.getByLabelText('Plans tab'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Explore plans' }));
     expect(await screen.findByText(/No plans available/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText('Reading history tab'));
     expect(await screen.findByText('Your history is waiting')).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText('Home tab'));
-    expect(await screen.findByText('No recent reading activity')).toBeOnTheScreen();
+    expect(await screen.findByText('John 1')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Log a reading' }));
 
     expect(await screen.findByText('When did you read?')).toBeOnTheScreen();
     expect(screen.getByLabelText('Log reading')).toBeOnTheScreen();
     expect(screen.getByLabelText('Log a reading').props.accessibilityState?.selected).toBeUndefined();
     await act(async () => router.back());
-    expect(await screen.findByText('No recent reading activity')).toBeOnTheScreen();
+    expect(await screen.findByText('John 1')).toBeOnTheScreen();
   });
 });

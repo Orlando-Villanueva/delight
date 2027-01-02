@@ -34,6 +34,19 @@ describe('Navigation Component Rendering', function () {
         $response->assertSee('History');
     });
 
+    it('renders a consistent house outline for the legacy desktop and mobile Home links', function () {
+        $response = ($this->getLegacyShell)();
+        $response->assertSuccessful();
+        $path = 'M3 10l9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-6h6v6';
+        $document = new DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new DOMXPath($document);
+
+        foreach (['desktop-sidebar-navigation', 'mobile-bottom-navigation'] as $id) {
+            expect($xpath->query('//*[@id="'.$id.'"]//*[@hx-get="'.route('dashboard').'"]//*[local-name()="path"][@d="'.$path.'"]')->length)->toBe(1);
+        }
+    });
+
     it('renders desktop navbar with logo and user profile', function () {
         $user = User::factory()->create([
             'name' => 'John Doe',

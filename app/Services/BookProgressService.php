@@ -10,6 +10,35 @@ class BookProgressService
 {
     public function __construct(private BibleReferenceService $bibleReferenceService, private ExternalReadingService $external) {}
 
+    public function localizedBookProgress(array $progress, User $user): array
+    {
+        foreach (['old_testament', 'new_testament', 'deuterocanonical'] as $testamentKey) {
+            if (! is_array($progress[$testamentKey] ?? null)) {
+                continue;
+            }
+
+            if (app()->getLocale() === 'fr') {
+                $progress[$testamentKey]['testament'] = match ($testamentKey) {
+                    'old_testament' => __('reader.testaments.old'),
+                    'new_testament' => __('reader.testaments.new'),
+                    default => __('reader.testaments.deuterocanonical'),
+                };
+            }
+            $progress[$testamentKey]['processed_books'] = collect($progress[$testamentKey]['processed_books'] ?? [])
+                ->map(function (array $book) use ($user): array {
+                    if (app()->getLocale() === 'fr') {
+                        $book['name'] = $this->bibleReferenceService->getBibleBook(
+                            (int) $book['book_id'], 'fr', $user->includesDeuterocanonicalBooks() || (int) $book['book_id'] > 66
+                        )['name'] ?? $book['name'];
+                    }
+
+                    return $book;
+                })->all();
+        }
+
+        return $progress;
+    }
+
     /** @return Collection<string, int> */
     public function externalOccurrences(User $user): Collection
     {

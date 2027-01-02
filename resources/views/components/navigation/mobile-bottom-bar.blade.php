@@ -8,7 +8,7 @@
         <x-navigation.nav-link route="dashboard" label="Dashboard" variant="mobile" class="rounded-s-full">
             <x-slot:icon>
                 <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M3 15v4m6-6v6m6-4v4m6-6v6M3 11l6-5 6 5 5.5-5.5" />
+                    d="M3 10l9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-6h6v6" />
             </x-slot:icon>
         </x-navigation.nav-link>
 

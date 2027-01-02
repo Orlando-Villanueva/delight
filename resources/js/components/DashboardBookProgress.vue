@@ -37,8 +37,8 @@
             <ul class="book-completion-grid grid grid-cols-1 overflow-hidden rounded-lg border border-gray-200 @min-[18rem]/book-grid:grid-cols-2 @min-[27rem]/book-grid:grid-cols-3 @min-[36rem]/book-grid:grid-cols-4 @min-[45rem]/book-grid:grid-cols-5 @min-[54rem]/book-grid:grid-cols-6 dark:border-gray-700">
                 <li v-for="book in current.processed_books" :key="book.book_id" :aria-label="bookDetails(book, page.props.reader.locale)" :title="bookDetails(book, page.props.reader.locale)" class="flex min-h-21 flex-col justify-center gap-1 border-b border-e border-gray-200 p-2 text-center dark:border-gray-700" :class="book.status === 'completed' ? 'bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100' : book.status === 'in-progress' ? 'bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-100' : 'text-gray-700 dark:text-gray-300'">
                     <div class="flex min-h-8 flex-wrap items-center justify-center gap-2"><span class="text-sm font-semibold leading-tight">{{ book.name }}</span><span v-if="book.completed_count > 0" aria-hidden="true" class="inline-flex min-h-6 min-w-6 items-center justify-center rounded-full border border-gray-300 bg-white px-1 text-[10px] font-bold text-gray-800 dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100">{{ book.completed_count > 1 ? `×${book.completed_count}` : book.completed_count }}</span></div>
-                    <p class="text-sm">{{ copy.bookProgressLabel(book.completed_count > 0 ? book.next_completion_chapters : book.chapters_read, book.chapter_count, book.completed_count > 0) }}</p>
-                    <div aria-hidden="true" class="h-1 overflow-hidden rounded-full" :class="book.status === 'completed' ? 'bg-green-200 dark:bg-green-800' : book.status === 'in-progress' ? 'bg-blue-200 dark:bg-blue-800' : 'bg-gray-200 dark:bg-gray-700'"><div class="h-full" :class="book.status === 'completed' ? 'bg-green-600 dark:bg-green-300' : 'bg-blue-600 dark:bg-blue-300'" :style="{ width: `${book.completed_count > 0 ? book.next_completion_progress_percent : book.percentage}%` }"></div></div>
+                    <p class="text-sm">{{ copy.bookProgressLabel(currentBookProgress(book).chapters, book.chapter_count, book.completed_count > 0) }}</p>
+                    <div aria-hidden="true" class="h-1 overflow-hidden rounded-full" :class="book.status === 'completed' ? 'bg-green-200 dark:bg-green-800' : book.status === 'in-progress' ? 'bg-blue-200 dark:bg-blue-800' : 'bg-gray-200 dark:bg-gray-700'"><div class="h-full" :class="book.status === 'completed' ? 'bg-green-600 dark:bg-green-300' : 'bg-blue-600 dark:bg-blue-300'" :style="{ width: `${currentBookProgress(book).percent}%` }"></div></div>
                 </li>
             </ul>
         </div>
@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import { computed, toRef, unref, watch } from 'vue';
 import { Link, usePage, useRemember } from '@inertiajs/vue3';
-import { bookDetails, ordinal } from '@/dashboard-helpers';
+import { bookDetails, currentBookProgress, ordinal } from '@/dashboard-helpers';
 import { useReaderCopy } from '@/reader-copy';
 import type { ReaderPageProps } from '@/reader-types';
 import type { BibleProgress } from '@/dashboard-types';

@@ -1,7 +1,7 @@
 {
   "name": "Delight",
   "short_name": "Delight",
-  "description": "Track your Bible reading habits and build consistency with streak tracking and progress visualization",
+  "description": "A free Bible reading tracker to pick up where you left off, follow optional plans, and log chapters from your own Bible or favorite app.",
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#f9fafb",
@@ -75,16 +75,16 @@
   ],
   "screenshots": [
     {
-      "src": "/images/screenshots/mobile-v3.png",
-      "sizes": "726x1570",
+      "src": "/images/screenshots/dashboard-web-mobile-en.png",
+      "sizes": "780x1688",
       "type": "image/png",
       "form_factor": "narrow",
       "label": "Dashboard view on mobile"
     },
     {
-      "src": "/images/screenshots/desktop-v3.png",
-      "sizes": "3456x1924",
-      "type": "image/png",
+      "src": "/images/screenshots/dashboard-web-en.jpg",
+      "sizes": "1680x860",
+      "type": "image/jpeg",
       "form_factor": "wide",
       "label": "Dashboard view on desktop"
     }

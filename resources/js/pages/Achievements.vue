@@ -23,7 +23,7 @@
             <div v-if="nextGoals.books.length" class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                     <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">{{ copy.closestBookCompletions }}</h3>
-                    <a :href="`${page.props.reader.urls.dashboard}#book-progress`" class="inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-primary-300">{{ copy.viewBookProgress }}</a>
+                    <a :href="page.props.reader.urls.books" class="inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-primary-300">{{ copy.viewBookProgress }}</a>
                 </div>
                 <div class="grid gap-3 md:grid-cols-2">
                     <article v-for="goal in nextGoals.books" :key="goal.key" class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
@@ -63,7 +63,7 @@
         <section v-for="category in categories" :key="category.key" :aria-labelledby="`category-${category.key}`" class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2 :id="`category-${category.key}`" class="text-lg font-semibold text-gray-900 dark:text-white">{{ category.label }}</h2>
-                <a v-if="category.key === 'books' && !nextGoals.books.length" :href="`${page.props.reader.urls.dashboard}#book-progress`" class="inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-primary-300">{{ copy.viewBookProgress }}</a>
+                <a v-if="category.key === 'books' && !nextGoals.books.length" :href="page.props.reader.urls.books" class="inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-primary-300">{{ copy.viewBookProgress }}</a>
             </div>
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 <article v-for="achievement in category.achievements" :key="achievement.id" class="relative rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800" :class="hasHistory(achievement) ? 'hover:border-primary-300 dark:hover:border-primary-500' : ''">

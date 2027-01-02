@@ -5,7 +5,7 @@ import { BottomNavigationIcon, bottomNavigationIcons } from '@/components/bottom
 describe('bottom navigation icons', () => {
   it('maps the native icons to the web navigation meanings', async () => {
     expect(bottomNavigationIcons).toEqual({
-      home: 'chart-line',
+      home: 'home-outline',
       log: 'plus',
       plans: 'book-open-page-variant',
       history: 'history',

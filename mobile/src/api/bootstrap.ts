@@ -1,3 +1,5 @@
+import type { HomeReading } from '@/api/home';
+
 export type BootstrapActivity = {
   date: string;
   count: number;
@@ -11,6 +13,7 @@ export type BootstrapBook = {
 };
 
 export type BootstrapData = {
+  home?: HomeReading;
   user: {
     id: number;
     name: string;

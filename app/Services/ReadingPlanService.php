@@ -119,10 +119,16 @@ class ReadingPlanService
 
     public function removeSubscription(ReadingPlanSubscription $subscription): bool
     {
-        ReadingPlanDayCompletion::where('reading_plan_subscription_id', $subscription->id)
-            ->delete();
+        return DB::transaction(function () use ($subscription): bool {
+            // A retained reading should not start an independent sequence when its plan is removed.
+            $links = $subscription->dayCompletions();
+            DB::table('reading_logs')->where('user_id', $subscription->user_id)
+                ->whereIn('id', $links->select('reading_log_id')->toBase())
+                ->update(['was_plan_reading' => true]);
+            $subscription->dayCompletions()->delete();
 
-        return $subscription->delete();
+            return (bool) $subscription->delete();
+        });
     }
 
     /**

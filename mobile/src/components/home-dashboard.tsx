@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
@@ -9,196 +10,67 @@ import {
 } from 'react-native';
 
 import { type HomeDashboardData } from '@/api/bootstrap';
+import { HomeReadingCards } from '@/components/home-reading-cards';
+import { TransientNotice } from '@/components/transient-notice';
+import { useHomeReading } from '@/hooks/use-home-reading';
 import { useBootstrap } from '@/hooks/use-bootstrap';
-import { themeTokens, type ThemeColors } from '@/theme/tokens';
+import { themeTokens } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-function formatDate(date: string, options: Intl.DateTimeFormatOptions): string {
+function formatDate(date: string, french: boolean): string {
   const [year, month, day] = date.split('-').map(Number);
-
-  return new Intl.DateTimeFormat('en-CA', options).format(new Date(year, month - 1, day, 12));
+  return new Intl.DateTimeFormat(french ? 'fr-CA' : 'en-CA', {
+    weekday: 'long', month: 'long', day: 'numeric',
+  }).format(new Date(year, month - 1, day, 12));
 }
 
-function formatToday(date: string): string {
-  return formatDate(date, { weekday: 'long', month: 'long', day: 'numeric' });
-}
-
-type TodayCardContent = {
-  title: string;
-  description: string;
-  dateColor: string;
-  titleColor: string;
-  descriptionColor: string;
-  borderColor: string;
-  backgroundColor: string;
-  showsLogAction: boolean;
-};
-
-function getTodayCardContent({
-  hasReadToday,
-  isStreakAtRisk,
-  currentStreak,
-  colors,
-  mode,
-}: Readonly<{
-  hasReadToday: boolean;
-  isStreakAtRisk: boolean;
-  currentStreak: number;
-  colors: ThemeColors;
-  mode: 'light' | 'dark';
-}>): TodayCardContent {
-  if (hasReadToday) {
-    return {
-      title: 'Reading logged today',
-      description: 'Your reading is safely recorded.',
-      dateColor: colors.mutedText,
-      titleColor: colors.success,
-      descriptionColor: colors.mutedText,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-      showsLogAction: false,
-    };
-  }
-
-  if (isStreakAtRisk) {
-    const streakLabel = `${currentStreak}-day streak`;
-    const warningTextColor = mode === 'dark' ? colors.text : colors.accentContrast;
-
-    return {
-      title: 'Your streak is at risk',
-      description: `Log today’s reading before the day ends to keep your ${streakLabel}.`,
-      dateColor: warningTextColor,
-      titleColor: warningTextColor,
-      descriptionColor: warningTextColor,
-      borderColor: colors.accent,
-      backgroundColor: colors.accentSubtle,
-      showsLogAction: true,
-    };
-  }
-
-  return {
-    title: 'Ready when you are',
-    description: 'Log today’s reading to keep your journey moving.',
-    dateColor: colors.mutedText,
-    titleColor: colors.text,
-    descriptionColor: colors.mutedText,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    showsLogAction: true,
-  };
-}
-
-function StreakCard({
-  currentStreak,
-  longestStreak,
-}: Readonly<{ currentStreak: number; longestStreak: number }>) {
+function ReadingRhythm({ data, french }: Readonly<{ data: HomeDashboardData; french: boolean }>) {
   const { colors } = useTheme();
-
+  const days = (count: number) => count + ' ' + (french ? 'jour' : 'day') + (count === 1 ? '' : 's');
+  const stats = [
+    { label: french ? 'Série actuelle' : 'Current streak', count: data.current_streak },
+    { label: french ? 'Record' : 'Personal best', count: data.longest_streak },
+  ];
   return (
-    <View
-      accessible
-      accessibilityLabel={`Current streak: ${currentStreak} ${currentStreak === 1 ? 'day' : 'days'}. Best: ${
-        longestStreak
-      } ${longestStreak === 1 ? 'day' : 'days'}.`}
-      style={{
-        gap: 4,
-        padding: themeTokens.spacing.section,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: themeTokens.radius.card,
-        backgroundColor: colors.surface,
-      }}
-    >
-      <Text selectable style={{ color: colors.mutedText, fontWeight: '600' }}>Current streak</Text>
-      <Text
-        selectable
-        style={{ color: colors.primary, fontSize: 32, fontWeight: '700', fontVariant: ['tabular-nums'] }}
-      >
-        {currentStreak} {currentStreak === 1 ? 'day' : 'days'}
+    <View style={{ padding: 18, gap: 16, backgroundColor: colors.surface, borderWidth: 1,
+      borderColor: colors.border, borderRadius: themeTokens.radius.card }}>
+      <Text accessibilityRole="header" style={{ fontSize: 19, fontWeight: '700', color: colors.text }}>
+        {french ? 'Rythme de lecture' : 'Reading rhythm'}
       </Text>
-      <View style={{ flexDirection: 'row', gap: 4 }}>
-        <Text selectable style={{ color: colors.mutedText }}>Best</Text>
-        <Text
-          selectable
-          style={{ color: colors.text, fontVariant: ['tabular-nums'], fontWeight: '600' }}
-        >
-          {longestStreak} {longestStreak === 1 ? 'day' : 'days'}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-function ActivityStrip({
-  activity,
-  today,
-}: Readonly<{ activity: HomeDashboardData['activity']; today: string }>) {
-  const { colors } = useTheme();
-
-  return (
-    <View
-      accessibilityLabel="Reading rhythm for the last 14 days. Read and no reading are shown."
-      style={{ gap: 12 }}
-    >
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {activity.map((entry) => (
-          <View
-            key={entry.date}
-            accessible
-            accessibilityLabel={`${formatDate(entry.date, { weekday: 'long', month: 'long', day: 'numeric' })}: ${
-              entry.count > 0 ? 'Read' : 'No reading'
-            }${entry.date === today ? '. Today' : ''}`}
-            style={{
-              flexBasis: '12%',
-              flexGrow: 1,
-              minHeight: themeTokens.minimumTouchTarget,
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 2,
-              paddingVertical: 6,
-              borderWidth: entry.date === today ? 2 : 1,
-              borderColor: entry.date === today ? colors.accent : colors.border,
-              borderRadius: themeTokens.radius.control,
-              backgroundColor: entry.count > 0 ? colors.primary : colors.primarySubtle,
-            }}
-          >
-            <Text
-              selectable
-              style={{ color: entry.count > 0 ? colors.primaryContrast : colors.mutedText, fontSize: 12 }}
-            >
-              {formatDate(entry.date, { weekday: 'narrow' })}
-            </Text>
-            <Text
-              selectable
-              style={{
-                color: entry.count > 0 ? colors.primaryContrast : colors.text,
-                fontWeight: '700',
-                fontVariant: ['tabular-nums'],
-              }}
-            >
-              {formatDate(entry.date, { day: 'numeric' })}
-            </Text>
+      <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+        {stats.map(({ label, count }) => (
+          <View key={label} accessible accessibilityLabel={label + ': ' + days(count)}
+            style={{ flexGrow: 1, flexBasis: '43%', gap: 4 }}>
+            <Text style={{ fontSize: 24, fontWeight: '700', color: colors.text }}>{days(count)}</Text>
+            <Text style={{ color: colors.mutedText }}>{label}</Text>
           </View>
         ))}
       </View>
-      <View accessibilityLabel="Legend: Read and No reading" style={{ flexDirection: 'row', gap: 16 }}>
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
-          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary }} />
-          <Text selectable style={{ color: colors.mutedText }}>Read</Text>
+      <Text style={{ color: colors.mutedText }}>{french ? '14 derniers jours' : 'Last 14 days'}</Text>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {data.activity.slice(-14).map(({ date, count }) => {
+          const today = date === data.today;
+          const status = count ? (french ? 'Lu' : 'Read') : (french ? 'Aucune lecture' : 'No reading');
+          return (
+            <View key={date} accessible
+              accessibilityLabel={formatDate(date, french) + ': ' + status + (today ? (french ? '. Aujourd’hui' : '. Today') : '')}
+              style={{ flex: 1, height: 24, borderRadius: 5, borderWidth: today ? 2 : 0,
+                borderColor: colors.primary, backgroundColor: count ? colors.success : colors.border,
+                alignItems: 'center', justifyContent: 'center' }}>
+              {today && count > 0 ? (
+                <MaterialCommunityIcons testID="home-today-read-check" accessible={false}
+                  name="check" size={14} color={colors.successContrast} />
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View accessible={false} style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors.success }} />
+          <Text style={{ color: colors.mutedText, fontSize: 12 }}>{french ? 'Jour de lecture' : 'Day read'}</Text>
         </View>
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
-          <View
-            style={{
-              width: 12,
-              height: 12,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 6,
-              backgroundColor: colors.primarySubtle,
-            }}
-          />
-          <Text selectable style={{ color: colors.mutedText }}>No reading</Text>
-        </View>
+        <Text style={{ color: colors.mutedText, fontSize: 12, fontWeight: '600' }}>{french ? 'Aujourd’hui' : 'Today'}</Text>
       </View>
     </View>
   );
@@ -216,9 +88,11 @@ function LoadingState() {
 }
 
 export function HomeDashboard() {
-  const { colors, mode } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const { data, isPending, isRefetchError, isRefetching, refresh } = useBootstrap();
+
+  const { mutation, save, notice, dismissNotice } = useHomeReading(data?.home, refresh);
 
   if (isPending) {
     return <LoadingState />;
@@ -255,142 +129,57 @@ export function HomeDashboard() {
     );
   }
 
-  const dashboard = data;
-  const isEmpty = dashboard.activity.every((entry) => entry.count === 0);
-  const todayCard = getTodayCardContent({
-    hasReadToday: dashboard.has_read_today,
-    isStreakAtRisk: dashboard.streak_state === 'warning',
-    currentStreak: dashboard.current_streak,
-    colors,
-    mode,
-  });
+  const { home } = data;
+  const french = home?.locale === 'fr';
+  const log = () => router.navigate('/(tabs)/log');
+  const passage = notice?.passage ? notice.passage + ' · ' : '';
+  const confirmation = notice?.first
+    ? (french ? 'Bravo pour votre première lecture !' : 'Your first reading is logged!')
+    : notice?.action === 'apply'
+      ? (french ? 'Lecture appliquée au plan.' : 'Applied to your plan.')
+      : passage + (french ? 'Lecture enregistrée.' : 'Reading logged.');
 
   return (
-    <ScrollView
-      testID="home-dashboard"
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ gap: themeTokens.spacing.screen, padding: themeTokens.spacing.screen }}
-      refreshControl={
-        <RefreshControl
-          testID="home-refresh-control"
-          refreshing={isRefetching}
-          onRefresh={() => void refresh()}
-          tintColor={colors.primary}
-        />
-      }
-      style={{ flex: 1, backgroundColor: colors.background }}
-    >
-      <View
-        style={{
-          gap: 8,
-          padding: themeTokens.spacing.screen,
-          borderWidth: 1,
-          borderColor: todayCard.borderColor,
-          borderRadius: themeTokens.radius.card,
-          backgroundColor: todayCard.backgroundColor,
-        }}
+    <>
+      <ScrollView
+        testID="home-dashboard"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ gap: 16, padding: themeTokens.spacing.section }}
+        refreshControl={
+          <RefreshControl
+            testID="home-refresh-control"
+            refreshing={isRefetching}
+            onRefresh={() => void refresh()}
+            tintColor={colors.primary}
+          />
+        }
+        style={{ flex: 1, backgroundColor: colors.background }}
       >
-        <Text
-          selectable
-          style={{ color: todayCard.dateColor, fontWeight: '600' }}
-        >
-          {formatToday(dashboard.today)}
-        </Text>
-        <Text
-          selectable
-          style={{
-            color: todayCard.titleColor,
-            fontSize: 24,
-            fontWeight: '700',
-          }}
-        >
-          {todayCard.title}
-        </Text>
-        <Text selectable style={{ color: todayCard.descriptionColor }}>
-          {todayCard.description}
-        </Text>
-        {todayCard.showsLogAction ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Log today’s reading"
-            accessibilityHint="Opens the reading log for today"
-            onPress={() => router.navigate('/(tabs)/log')}
-            style={{
-              alignSelf: 'flex-start',
-              minHeight: themeTokens.minimumTouchTarget,
-              justifyContent: 'center',
-              paddingHorizontal: themeTokens.spacing.section,
-              borderRadius: themeTokens.radius.control,
-              backgroundColor: colors.accentAction,
-            }}
-          >
-            <Text selectable style={{ color: colors.accentActionContrast, fontWeight: '700' }}>
-              Log today’s reading
+        <Text style={{ color: colors.mutedText, fontWeight: '600' }}>{formatDate(data.today, french)}</Text>
+        {isRefetchError || mutation.isError ? (
+          <Pressable accessibilityRole="button" onPress={() => void refresh()}
+            style={{ minHeight: themeTokens.minimumTouchTarget, justifyContent: 'center' }}>
+            <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>
+              {isRefetchError ? (french ? 'Actualisation impossible' : 'We couldn’t refresh your dashboard')
+                : (french ? 'Enregistrement non confirmé.' : 'Couldn’t confirm your reading. Check your progress.')}
             </Text>
+            <Text style={{ color: colors.primary }}>{french ? 'Actualiser' : 'Refresh'}</Text>
           </Pressable>
         ) : null}
-      </View>
-
-      {isRefetchError ? (
-        <View
-          accessibilityLiveRegion="polite"
-          style={{
-            gap: 8,
-            padding: themeTokens.spacing.section,
-            borderWidth: 1,
-            borderColor: colors.danger,
-            borderRadius: themeTokens.radius.card,
-            backgroundColor: colors.surface,
-          }}
-        >
-          <Text selectable style={{ color: colors.danger, fontWeight: '700' }}>
-            We couldn’t refresh your dashboard
-          </Text>
-          <Text selectable style={{ color: colors.mutedText }}>
-            Showing your most recently loaded reading activity.
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Retry refreshing dashboard"
-            accessibilityHint="Requests your latest reading dashboard"
-            onPress={() => void refresh()}
-            style={{
-              alignSelf: 'flex-start',
-              minHeight: themeTokens.minimumTouchTarget,
-              justifyContent: 'center',
-              paddingHorizontal: themeTokens.spacing.section,
-              borderRadius: themeTokens.radius.control,
-              backgroundColor: colors.primary,
-            }}
-          >
-            <Text selectable style={{ color: colors.primaryContrast, fontWeight: '700' }}>
-              Try again
-            </Text>
+        {home ? (
+          <HomeReadingCards home={home} busy={isRefetching || isRefetchError || mutation.isPending}
+            kept={mutation.isSuccess && mutation.data?.action === 'independent'} onSave={save} onLog={log}
+            onPlans={() => router.navigate('/(tabs)/plans')} />
+        ) : (
+          <Pressable accessibilityRole="button" onPress={log} style={{ minHeight: themeTokens.minimumTouchTarget }}>
+            <Text style={{ color: colors.primary }}>Log a reading</Text>
           </Pressable>
-        </View>
+        )}
+        {!home?.first ? <ReadingRhythm data={data} french={french} /> : null}
+      </ScrollView>
+      {notice ? (
+        <TransientNotice message={confirmation} bottom={8} onDismiss={dismissNotice} />
       ) : null}
-
-      {isEmpty ? (
-        <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>
-          <Text selectable style={{ color: colors.text, fontSize: 20, fontWeight: '700' }}>No recent reading activity</Text>
-          <Text selectable style={{ color: colors.mutedText }}>
-            Log a reading to start a new streak and begin your reading rhythm.
-          </Text>
-        </View>
-      ) : null}
-
-      <View style={{ gap: 8 }}>
-        <StreakCard
-          currentStreak={dashboard.current_streak}
-          longestStreak={dashboard.longest_streak}
-        />
-      </View>
-
-      <View style={{ gap: 8 }}>
-        <Text selectable style={{ color: colors.text, fontSize: 20, fontWeight: '700' }}>Reading rhythm</Text>
-        <Text selectable style={{ color: colors.mutedText }}>Last 14 days</Text>
-        <ActivityStrip activity={dashboard.activity} today={dashboard.today} />
-      </View>
-    </ScrollView>
+    </>
   );
 }

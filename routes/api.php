@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\NativePushRegistrationController;
 use App\Http\Controllers\Api\V1\NativeReminderPreferenceController;
 use App\Http\Controllers\Api\V1\ReadingLogController;
 use App\Http\Controllers\Api\V1\ReadingPlanController;
+use App\Http\Controllers\HomeReadingController;
 use App\Http\Middleware\EstablishReadingTimezone;
 use App\Http\Middleware\SerializePlanWrites;
 use Illuminate\Http\Request;
@@ -52,6 +53,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         Route::get('/bootstrap', MobileBootstrapController::class)
             ->name('bootstrap');
+
+        Route::post('/home/reading', HomeReadingController::class)
+            ->middleware(SerializePlanWrites::class)->name('home.reading');
 
         Route::get('/plans', [ReadingPlanController::class, 'index'])->name('plans.index');
         Route::post('/plans/{plan:slug}', [ReadingPlanController::class, 'update'])

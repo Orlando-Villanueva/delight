@@ -402,19 +402,15 @@ it('advertises achievements alongside the other landing page features', function
         ->assertSee('Streaks')
         ->assertSee('Books')
         ->assertSee('Progress')
-        ->assertSee('daily streak, next milestone, summary stats, calendar, and reading progress grid')
+        ->assertSee('Delight web Home showing the next plan chapter, independent reading suggestions, reading rhythm, and recent progress')
         ->assertDontSee('Weekly Journey')
         ->assertDontSee('weekly journey')
         ->assertDontSee('weekly momentum')
         ->assertDontSee('First reading');
 
-    expect($content)
-        ->toMatch('/<li class="order-1">.*Daily Reading Log/s')
-        ->toMatch('/<li class="order-2">.*Daily Streak Tracking/s')
-        ->toMatch('/<li class="order-3">.*Reading Reminders/s')
-        ->toMatch('/<li class="order-4">.*Book Completion Grid/s')
-        ->toMatch('/<li class="order-5">.*Achievements/s')
-        ->toMatch('/<li class="order-6">.*Reading Plans/s');
+    $features = substr($content, strpos($content, 'id="features-heading"'));
+
+    expect($features)->toMatch('/Continue reading.*Reading Plans.*Daily Streak Tracking.*Book Completion Grid.*Achievements.*Reading Reminders/s');
 });
 
 it('renders the landing page when a screenshot asset is missing', function () {
