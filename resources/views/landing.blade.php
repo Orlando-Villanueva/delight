@@ -14,7 +14,7 @@
     $linkPreviewScreenshot = $versionedAsset($screenshotLocale === 'fr'
         ? 'images/screenshots/link-preview-fr.png'
         : 'images/screenshots/link-preview.png');
-    $landingDescription = __('Know what to read next, follow an optional Bible reading plan, and log chapters in Delight. See your progress and choose reading reminders when you need them.');
+    $landingDescription = __('Delight is a free Bible reading tracker. Log chapters, see your progress, and know what to read next, with an optional reading plan or at your own pace.');
     $landingShareDescription = __('A free Bible reading tracker to pick up where you left off, follow optional plans, and log chapters from your own Bible or favorite app.');
     $structuredData = [
         '@context' => 'https://schema.org',
@@ -190,7 +190,7 @@
                             {{ __("Know what to read next in your Bible.") }}
                         </h1>
                         <p class="text-xl text-gray-600 mb-6 leading-relaxed">
-                            {{ __("Read from your Bible or favorite app. Follow a plan or read at your own pace, pick up where you left off, and log your next chapter with a tap.") }}
+                            {{ __("Delight is a free Bible reading tracker. Use your own Bible or favorite app, with or without a plan. Log chapters, see your progress, and pick up where you left off.") }}
                         </p>
 
                         <!-- Primary CTA -->

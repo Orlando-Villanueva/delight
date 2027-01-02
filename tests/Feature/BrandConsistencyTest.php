@@ -59,6 +59,7 @@ test('landing page explains the Bible reading tracker workflow and product bound
         ->assertSeeText('optional Catholic 73-book deuterocanonical support')
         ->assertSeeTextInOrder([
             'Know what to read next in your Bible.',
+            'Delight is a free Bible reading tracker. Use your own Bible or favorite app, with or without a plan. Log chapters, see your progress, and pick up where you left off.',
             'A simple reading routine',
             'Tools for your reading routine',
             'Continue reading',
@@ -80,7 +81,7 @@ test('landing page explains the Bible reading tracker workflow and product bound
         ->assertSee('Create an account to save your reading history.')
         ->assertSee('Delight needs a connection to load your readings and save new logs.')
         ->assertSee('<div class="mt-12 overflow-hidden rounded-xl border border-gray-200 bg-white">', false)
-        ->assertSee('content="Know what to read next, follow an optional Bible reading plan, and log chapters in Delight. See your progress and choose reading reminders when you need them."', false);
+        ->assertSee('<meta name="description" content="Delight is a free Bible reading tracker. Log chapters, see your progress, and know what to read next, with an optional reading plan or at your own pace.">', false);
 
     expect(strpos($content, 'id="steps-heading"'))->toBeLessThan(strpos($content, 'id="features-heading"'));
 });

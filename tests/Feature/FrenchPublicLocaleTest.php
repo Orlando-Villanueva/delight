@@ -30,6 +30,19 @@ it('renders French public entry, guide, and legal pages with a guest language se
     'terms' => ['/terms-of-service', 'Conditions d’utilisation'],
 ]);
 
+it('keeps the French landing hero and SEO description explicit about Bible reading tracking', function () {
+    $this->withHeader('Accept-Language', 'fr-CA')->get('/')
+        ->assertOk()
+        ->assertHeader('Content-Language', 'fr')
+        ->assertSeeTextInOrder([
+            'Retrouvez votre prochaine lecture biblique.',
+            'Delight est un outil gratuit de suivi de lecture biblique. Lisez dans votre Bible ou votre application préférée, avec ou sans plan. Notez vos lectures, suivez vos progrès et reprenez là où vous en étiez.',
+            'Créer votre compte gratuit',
+        ])
+        ->assertSee('<meta name="description" content="Delight est un outil gratuit de suivi de lecture biblique. Notez vos lectures, suivez vos progrès et retrouvez votre prochaine lecture, avec ou sans plan.">', false)
+        ->assertSee('<title>Delight - Suivi de lecture biblique</title>', false);
+});
+
 it('shows the language selector alongside both authentication options', function (string $url) {
     $response = $this->withHeader('Accept-Language', 'fr')->get($url)
         ->assertOk()
