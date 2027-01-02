@@ -39,6 +39,14 @@ describe('Home reading cards', () => {
     expect(actions.onPlans).toHaveBeenCalledTimes(1);
   });
 
+  it.each([false, true])('uses singular chapter copy for a one-chapter day (complete=%s)', async (complete) => {
+    await show({ ...base, plan: { ...plan, chapters: [genesis(1, complete)], complete } });
+    expect(screen.getByText(complete ? 'Genesis 1 · 1 of 1 chapter' : '0 of 1 chapter complete')).toBeOnTheScreen();
+    expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
+      min: 0, max: 1, now: complete ? 1 : 0, text: `${complete ? 1 : 0} of 1 chapter complete`,
+    });
+  });
+
   it('prioritizes applying all remaining matches and never offers a duplicate checkoff', async () => {
     const actions = await show({ ...base, plan: {
       ...plan, chapters: [genesis(1, true), genesis(2, false, true), genesis(3, false, true)],

@@ -69,7 +69,7 @@ const copyByLocale = {
     blocked: 'Already counted toward another plan day. Read again tomorrow to count it here.',
     retryTomorrow: 'Resume tomorrow',
     place: 'A PLACE TO BEGIN', already: 'Already logged',
-    chapters: (n: number, total: number, complete: boolean) => `${n} of ${total} chapters${complete ? '' : ' complete'}`,
+    chapters: (n: number, total: number, complete: boolean) => `${n} of ${total} chapter${total === 1 ? '' : 's'}${complete ? '' : ' complete'}`,
     progress: 'Plan progress', mark: 'Mark as read', markPassage: (name: string) => `Mark ${name} as read`,
     intro: 'Read this chapter in your Bible or favorite Bible app, then come back to record your reading.',
     continueDay: (n: number) => `Continue to Day ${n} →`, viewPlan: 'View plan', logOther: 'Log something else',
